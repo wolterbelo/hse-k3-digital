@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+backend/.env
+backend/db.sqlite3
+backend/media/
+backend/staticfiles/
+
+# Node
+web/node_modules/
+web/dist/
+web/.env
+
+# Flutter
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins*
+
+.DS_Store
+
+# Deploy
+.env.prod
+backups/
+HSE-K3.apk
+
+# kunci rahasia Firebase (push notification)
+backend/firebase-key.json
+*firebase-adminsdk*.json
+HSE-K3.apk
+secrets/*
+!secrets/README.txt
+panel/.*-terakhir
+deploy/server.cfg
+*.key
+hse-k3-server.tgz
+
+# --- tambahan: jangan pernah diunggah ke GitHub ---
+# pengaturan & rahasia
+backend/.env.*
+!backend/.env.example
+*.keystore
+*.jks
+mobile/android/key.properties
+mobile/android/local.properties
+mobile/android/app/google-services.json
+# data karyawan / database hasil ekspor
+*.sqlite3
+data-k3*.json
+media-laptop/
+# hasil build & cache Android
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/build/
+mobile/.idea/
+*.iml
+# cadangan & log
+*.bak-firebase
+*.log
+web/.vite/

@@ -1,0 +1,78 @@
+# =====================================================================
+#  DEPLOY PRODUCTION (server online / VPS) - dipakai tim di luar daerah
+#
+#  1. cp .env.prod.example .env.prod   lalu isi DOMAIN, password, SECRET_KEY
+#  2. docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#  3. docker compose -f docker-compose.prod.yml --env-file .env.prod exec backend python manage.py createsuperuser
+#
+#  Hasil: https://DOMAIN       -> web dashboard
+#         https://DOMAIN/api   -> API untuk aplikasi mobile
+#         https://DOMAIN/admin -> back-office
+#  Hanya port 80 & 443 (Caddy) yang terbuka ke internet.
+# =====================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hse_k3
+      POSTGRES_USER: hse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD di .env.prod}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hse -d hse_k3"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DEBUG: "False"
+      SECRET_KEY: ${SECRET_KEY:?isi SECRET_KEY di .env.prod}
+      DATABASE_URL: postgres://hse:${POSTGRES_PASSWORD}@db:5432/hse_k3
+      ALLOWED_HOSTS: ${DOMAIN},backend,localhost
+      CSRF_TRUSTED_ORIGINS: https://${DOMAIN}
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN}
+      TIME_ZONE: Asia/Jakarta
+      NOTIF_CHANNELS: ${NOTIF_CHANNELS:-CONSOLE}
+      WA_API_TOKEN: ${WA_API_TOKEN:-}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+    volumes:
+      - media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    # tidak ada "ports": backend hanya bisa diakses lewat web/Caddy
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    volumes:
+      - media:/media:ro
+    depends_on:
+      - backend
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?isi DOMAIN di .env.prod}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

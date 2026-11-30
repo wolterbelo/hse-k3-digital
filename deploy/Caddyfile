@@ -1,0 +1,7 @@
+# Caddy: HTTPS otomatis (sertifikat Let's Encrypt gratis, diperpanjang sendiri).
+# Syarat: domain di DOMAIN sudah diarahkan (A record) ke IP publik server,
+#         dan port 80 + 443 terbuka di firewall server.
+{$DOMAIN} {
+    encode gzip
+    reverse_proxy web:80
+}

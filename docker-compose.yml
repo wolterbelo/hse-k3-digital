@@ -1,0 +1,57 @@
+# Menjalankan seluruh sistem di satu komputer (laptop / PC kantor) dengan satu perintah.
+# Untuk PC kantor yang dibuka lewat Cloudflare Tunnel, buat file .env di folder ini berisi:
+#   PUBLIC_URL=https://hse.perusahaan.co.id
+#   SECURE_COOKIES=True
+#   SECRET_KEY=<string acak panjang>
+# (Server VPS dengan HTTPS sendiri: pakai docker-compose.prod.yml)
+#
+#   docker compose up -d --build
+#   docker compose exec backend python manage.py seed_demo
+# Lalu buka http://localhost:8080
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: hse_k3
+      POSTGRES_USER: hse
+      POSTGRES_PASSWORD: hse123   # GANTI di production
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hse -d hse_k3"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgres://hse:hse123@db:5432/hse_k3
+      DEBUG: "False"
+      ALLOWED_HOSTS: "*"
+      SECRET_KEY: ${SECRET_KEY:-ganti-secret-key-ini}
+      CSRF_TRUSTED_ORIGINS: ${PUBLIC_URL:-http://localhost:8080}
+      SECURE_COOKIES: ${SECURE_COOKIES:-False}   # True bila diakses lewat https
+    volumes:
+      - media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"   # dipakai aplikasi mobile
+
+  web:
+    build: ./web
+    volumes:
+      - media:/media:ro
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:
+  media:

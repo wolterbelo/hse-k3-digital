@@ -1,0 +1,31 @@
+name: hse_k3_mobile
+description: Aplikasi mobile HSE K3 Digital untuk pekerja lapangan, pengawas dan HSE officer (offline-first).
+publish_to: "none"
+version: 0.2.0+2
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2               # panggil REST API
+  sqflite: ^2.4.1            # database lokal untuk mode offline
+  path: ^1.9.0
+  shared_preferences: ^2.3.3 # simpan token & alamat server
+  connectivity_plus: ^6.1.0  # deteksi sinyal kembali -> sinkron otomatis
+  geolocator: ^13.0.2        # GPS lokasi laporan & SOS
+  image_picker: ^1.1.2       # ambil foto dari kamera
+  uuid: ^4.5.1               # ID dibuat di HP agar bisa offline
+  url_launcher: ^6.3.1       # tombol telepon darurat
+  firebase_core: ^3.6.0      # push notification (Firebase Cloud Messaging)
+  firebase_messaging: ^15.1.3
+  flutter_local_notifications: ^18.0.1  # kanal suara SOS & notifikasi saat aplikasi terbuka
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

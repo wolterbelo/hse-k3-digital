@@ -1,0 +1,9 @@
+# Jaga akhir baris tetap benar di Windows maupun server Linux
+* text=auto
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh  text eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.apk binary

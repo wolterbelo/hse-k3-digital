@@ -1,0 +1,815 @@
+<title>Panduan Jalankan HSE K3</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: kolom tunggal ~1080px; pemilih skenario di atas, lalu diagram jalur koneksi, lalu checklist langkah. */
+:root {
+  --beton: #eef0ec;      /* latar halaman */
+  --panel: #ffffff;
+  --ink: #1d2a2e;        /* tinta slate, teks & header */
+  --muted: #5c686a;
+  --line: #d3d8d2;
+  --kuning: #f2b705;     /* kuning K3 - hanya untuk sorotan */
+  --kuning-ink: #1d2a2e;
+  --hijau: #1f7a4d;
+  --hijau-bg: #e2f1e8;
+  --merah: #c0392b;
+  --merah-bg: #fbe8e6;
+  --biru: #1f5f8b;
+  --biru-bg: #e3eef6;
+  --code-bg: #1d2a2e;
+  --code-fg: #e8eeec;
+  --tok-bg: #f2b705;
+  --tok-fg: #1d2a2e;
+  --head-bg: #1d2a2e;
+  --head-fg: #ffffff;
+  --node-bg: #ffffff;
+  --node-server: #e4ebe9;
+  --node-net: #fff7dc;
+  --edge: #5c686a;
+  --font: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-cond: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+  --r: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --beton: #151c1e; --panel: #1e272a; --ink: #e6ecea; --muted: #9aa8a6; --line: #34413f;
+    --hijau: #5cc28f; --hijau-bg: #1c3529; --merah: #ef7d70; --merah-bg: #3d2421; --biru: #79b4dd; --biru-bg: #1d3140;
+    --code-bg: #0f1517; --code-fg: #e3eae8; --head-bg: #0f1517; --head-fg: #ffffff;
+    --node-bg: #1e272a; --node-server: #26363a; --node-net: #3a3318; --edge: #9aa8a6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --beton: #151c1e; --panel: #1e272a; --ink: #e6ecea; --muted: #9aa8a6; --line: #34413f;
+  --hijau: #5cc28f; --hijau-bg: #1c3529; --merah: #ef7d70; --merah-bg: #3d2421; --biru: #79b4dd; --biru-bg: #1d3140;
+  --code-bg: #0f1517; --code-fg: #e3eae8; --head-bg: #0f1517; --head-fg: #ffffff;
+  --node-bg: #1e272a; --node-server: #26363a; --node-net: #3a3318; --edge: #9aa8a6;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--beton); color: var(--ink); font: 16px/1.55 var(--font); }
+h1, h2, h3 { font-family: var(--font-cond); font-weight: 600; line-height: 1.15; margin: 0; text-wrap: balance; }
+a { color: var(--biru); }
+code, kbd { font-family: var(--font-mono); font-size: 0.86em; }
+p code, li code, td code, .note code { background: var(--node-server); padding: 1px 5px; border-radius: 3px; }
+:focus-visible { outline: 3px solid var(--kuning); outline-offset: 2px; }
+
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* ---------- header ---------- */
+.head { background: var(--head-bg); color: var(--head-fg); }
+.head .wrap { padding-block: 26px 22px; display: flex; gap: 20px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+.head h1 { font-size: clamp(30px, 5vw, 44px); }
+.head p { margin: 6px 0 0; color: #b9c6c2; max-width: 62ch; }
+.stripe { height: 10px; background: repeating-linear-gradient(-45deg, var(--kuning) 0 14px, var(--head-bg) 14px 28px); }
+.progress-all { font-family: var(--font-cond); font-size: 15px; color: #b9c6c2; text-align: right; }
+.progress-all b { display: block; font-size: 30px; color: var(--kuning); line-height: 1; }
+
+main.wrap { padding-block: 24px 64px; display: grid; gap: 22px; }
+main.wrap, section.block, .phase, .steps, .faq, details.q .a, .step .body { grid-template-columns: minmax(0, 1fr); }
+main.wrap > *, .phase, .steps { min-width: 0; }
+p code, li code, .note code { overflow-wrap: anywhere; }
+section.block { display: grid; gap: 12px; min-width: 0; }
+.label { font-family: var(--font-cond); font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+/* ---------- isian ---------- */
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
+.fields label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; min-width: 0; }
+.fields small { font-weight: 400; color: var(--muted); }
+.fields input { font: 15px var(--font-mono); padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--beton); color: var(--ink); width: 100%; min-width: 0; }
+
+/* ---------- pemilih ---------- */
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mode { text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--panel); border: 2px solid var(--line); border-radius: var(--r); padding: 16px 18px; display: grid; gap: 4px; }
+.mode b { font-family: var(--font-cond); font-size: 24px; font-weight: 600; }
+.mode span { color: var(--muted); font-size: 15px; }
+.mode[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 -5px 0 var(--kuning); }
+
+.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.opt { text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 3px; align-content: start; }
+.opt b { font-size: 17px; }
+.opt span { color: var(--muted); font-size: 14px; }
+.opt[aria-pressed="true"] { border-color: var(--ink); outline: 2px solid var(--ink); outline-offset: -2px; }
+.opt .tag { justify-self: start; font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 3px; background: var(--hijau-bg); color: var(--hijau); }
+.opt .tag.warn { background: var(--merah-bg); color: var(--merah); }
+.opt .tag.info { background: var(--biru-bg); color: var(--biru); }
+
+/* ---------- diagram ---------- */
+.diagram { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px 10px; }
+.diagram-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
+.diagram-head h2 { font-size: 22px; }
+.diagram-head p { margin: 0; color: var(--muted); font-size: 15px; max-width: 70ch; }
+.svg-scroll { overflow-x: auto; margin-top: 8px; }
+.svg-scroll svg { display: block; min-width: 680px; width: 100%; height: auto; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); padding-top: 6px; }
+.legend i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: middle; border: 1px solid var(--edge); }
+
+/* ---------- tabel perbandingan ---------- */
+.table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-cond); font-size: 15px; color: var(--muted); font-weight: 600; background: var(--beton); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tr.is-current td { background: var(--node-net); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.dot.g { background: var(--hijau); } .dot.y { background: var(--kuning); } .dot.r { background: var(--merah); }
+
+/* ---------- langkah ---------- */
+.phase { display: grid; gap: 10px; }
+.phase-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border-bottom: 2px solid var(--ink); padding-bottom: 6px; }
+.phase-head h2 { font-size: 24px; }
+.phase-head .count { font-family: var(--font-cond); font-size: 16px; color: var(--muted); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: st; }
+.step { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); display: grid; grid-template-columns: 44px minmax(0, 1fr); min-width: 0; }
+.step.done { border-color: var(--hijau); }
+.step .chk { display: grid; justify-items: center; padding-top: 14px; border-right: 1px solid var(--line); }
+.step .chk input { width: 22px; height: 22px; accent-color: var(--hijau); cursor: pointer; }
+.step .chk span { font-family: var(--font-cond); font-size: 14px; color: var(--muted); margin-top: 2px; }
+.step .body { padding: 12px 16px 14px; min-width: 0; display: grid; gap: 8px; }
+.step h3 { font-size: 19px; }
+.step.done h3 { color: var(--hijau); }
+.step p { margin: 0; max-width: 72ch; }
+.step ul, .step ol { margin: 0; padding-left: 20px; max-width: 72ch; }
+.step li + li { margin-top: 3px; }
+.where { font-size: 13px; font-weight: 600; color: var(--muted); }
+.note { font-size: 14.5px; padding: 8px 12px; border-radius: var(--r); background: var(--biru-bg); color: var(--ink); max-width: 76ch; }
+.note.warn { background: var(--merah-bg); }
+.note.ok { background: var(--hijau-bg); }
+
+.code { position: relative; background: var(--code-bg); color: var(--code-fg); border-radius: var(--r); min-width: 0; }
+.code .bar { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px 0 12px; font-size: 12.5px; color: #9fb0ac; }
+.code pre { margin: 0; padding: 6px 12px 12px; overflow-x: auto; font: 13.5px/1.6 var(--font-mono); white-space: pre; }
+.code .tok { background: var(--tok-bg); color: var(--tok-fg); border-radius: 2px; padding: 0 2px; }
+.copy { font: 600 12.5px var(--font); color: var(--code-fg); background: transparent; border: 1px solid #4c5d61; border-radius: 4px; padding: 3px 9px; cursor: pointer; }
+.copy:hover { border-color: var(--kuning); }
+.copy.ok { border-color: var(--hijau); color: #8fe0b5; }
+
+/* ---------- masalah ---------- */
+.search { font: 16px var(--font); padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); color: var(--ink); width: 100%; }
+.faq { display: grid; gap: 8px; }
+details.q { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+details.q summary { cursor: pointer; padding: 10px 14px; font-weight: 600; list-style: none; display: flex; gap: 10px; align-items: baseline; }
+details.q summary::-webkit-details-marker { display: none; }
+details.q summary code { background: var(--merah-bg); color: var(--merah); padding: 1px 6px; border-radius: 3px; font-weight: 500; overflow-wrap: anywhere; }
+details.q summary::before { content: "+"; font-family: var(--font-mono); color: var(--muted); }
+details.q[open] summary::before { content: "\2212"; }
+details.q .a { padding: 0 14px 12px 34px; display: grid; gap: 8px; }
+details.q .a p { margin: 0; }
+.empty { color: var(--muted); padding: 10px 2px; }
+
+.reset { justify-self: start; font: 600 14px var(--font); background: transparent; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 12px; cursor: pointer; }
+
+@media (max-width: 640px) {
+  .modes { grid-template-columns: 1fr; }
+  .step { grid-template-columns: 36px minmax(0, 1fr); }
+  .step .body { padding: 10px 12px 12px; }
+  .head .wrap { align-items: flex-start; }
+  .progress-all { text-align: left; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mode, .opt, .step { transition: border-color .15s, box-shadow .15s; }
+}
+</style>
+
+<header class="head">
+  <div class="wrap">
+    <div>
+      <h1>Panduan Jalankan HSE K3 Digital</h1>
+      <p>Pilih situasi Anda, isi alamat di kolom isian, lalu ikuti langkahnya. Semua perintah otomatis menyesuaikan isian dan bisa disalin dengan satu klik.</p>
+    </div>
+    <div class="progress-all" aria-live="polite"><b id="pctAll">0%</b><span id="pctLabel">langkah selesai</span></div>
+  </div>
+  <div class="stripe" aria-hidden="true"></div>
+</header>
+
+<main class="wrap">
+  <section class="block" aria-labelledby="lbl-isian">
+    <div class="label" id="lbl-isian">Isian Anda</div>
+    <div class="fields">
+      <label for="f-dir">Folder proyek di laptop <small>tempat isi zip diekstrak</small><input id="f-dir" data-key="DIR" value="D:\hse-k3-digital\hse-k3-digital" spellcheck="false"></label>
+      <label for="f-ip">IP laptop di WiFi <small>dari ipconfig</small><input id="f-ip" data-key="IP" value="192.168.100.35" spellcheck="false"></label>
+      <label for="f-domain">Domain server <small>untuk tim luar daerah</small><input id="f-domain" data-key="DOMAIN" value="hse.perusahaan.co.id" spellcheck="false"></label>
+      <label for="f-vps">IP publik VPS <small>dari penyedia VPS</small><input id="f-vps" data-key="VPSIP" value="203.0.113.10" spellcheck="false"></label>
+      <label for="f-tunnel">Alamat Quick Tunnel <small>muncul saat tunnel jalan</small><input id="f-tunnel" data-key="TUNNEL" value="https://contoh-kata.trycloudflare.com" spellcheck="false"></label>
+      <label for="f-ts">IP Tailscale laptop <small>dari tailscale ip -4</small><input id="f-ts" data-key="TSIP" value="100.64.0.10" spellcheck="false"></label>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="lbl-mode">
+    <div class="label" id="lbl-mode">Situasi Anda</div>
+    <div class="modes" role="group" aria-labelledby="lbl-mode">
+      <button class="mode" type="button" data-mode="lokal" id="m-lokal"><b>Uji coba di laptop</b><span>Backend dan web di laptop, aplikasi di HP yang tersambung kabel USB atau satu WiFi.</span></button>
+      <button class="mode" type="button" data-mode="remote" id="m-remote"><b>Tim di luar daerah</b><span>Pekerja di lokasi proyek lain memakai data seluler. Server harus bisa dijangkau dari internet.</span></button>
+    </div>
+    <div class="options" id="options" role="group" aria-label="Pilihan cara"></div>
+  </section>
+
+  <section class="diagram" aria-labelledby="dg-title">
+    <div class="diagram-head">
+      <h2 id="dg-title">Skema</h2>
+      <p id="dg-desc"></p>
+    </div>
+    <div class="svg-scroll" id="dg"></div>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--node-bg)"></i>Perangkat pengguna</span>
+      <span><i style="background:var(--node-net)"></i>Jalur koneksi</span>
+      <span><i style="background:var(--node-server)"></i>Server aplikasi</span>
+    </div>
+  </section>
+
+  <section class="block" id="compare-block" aria-labelledby="lbl-compare">
+    <div class="label" id="lbl-compare">Perbandingan cara untuk tim luar daerah</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Cara</th><th>Biaya</th><th>Kestabilan</th><th>Perlu domain</th><th>Komputer kantor harus menyala</th><th>Cocok untuk</th></tr></thead>
+        <tbody id="compare"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div id="phases" class="block"></div>
+
+  <section class="block" aria-labelledby="lbl-faq">
+    <div class="label" id="lbl-faq">Masalah yang sering muncul</div>
+    <input class="search" id="faq-search" type="search" placeholder="Ketik potongan pesan error, mis. DisallowedHost, NDK, memory" aria-label="Cari masalah">
+    <div class="faq" id="faq"></div>
+  </section>
+
+  <button class="reset" type="button" id="reset">Kosongkan semua centang</button>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ================= penyimpanan per pengunjung ================= */
+  var STORE = "hse-panduan-v1";
+  var state = { mode: "lokal", opt: { lokal: "usb", remote: "vps" }, done: {}, fields: {} };
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE) || "null");
+    if (saved) state = Object.assign(state, saved);
+  } catch (e) {}
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
+
+  var hash = (location.hash || "").replace("#", "");
+  if (hash === "lokal" || hash === "luar-daerah") state.mode = hash === "lokal" ? "lokal" : "remote";
+
+  /* ================= isian ================= */
+  var fieldEls = document.querySelectorAll("[data-key]");
+  var V = {};
+  fieldEls.forEach(function (el) {
+    var k = el.getAttribute("data-key");
+    if (state.fields[k]) el.value = state.fields[k];
+    V[k] = el.value.trim();
+    el.addEventListener("input", function () {
+      V[k] = el.value.trim();
+      state.fields[k] = el.value;
+      save();
+      renderPhases();
+      renderDiagram();
+    });
+  });
+  function val(k) { return V[k] || "{" + k + "}"; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function fill(text) { return text.replace(/\{(DIR|IP|DOMAIN|VPSIP|TUNNEL|TSIP)\}/g, function (_, k) { return val(k); }); }
+  function fillHtml(text) {
+    return esc(text).replace(/\{(DIR|IP|DOMAIN|VPSIP|TUNNEL|TSIP)\}/g, function (_, k) { return '<span class="tok">' + esc(val(k)) + "</span>"; });
+  }
+
+  /* ================= data: cara & diagram ================= */
+  var OPTIONS = {
+    lokal: [
+      { id: "usb", name: "Kabel USB", tag: "Disarankan", tagCls: "", desc: "HP tersambung kabel. Tidak bergantung WiFi, tanpa atur firewall.",
+        title: "Kabel USB dengan adb reverse",
+        lead: "Aplikasi di HP membuka 127.0.0.1:8000. Perintah adb reverse meneruskannya lewat kabel ke backend di laptop, jadi IP laptop dan WiFi tidak berpengaruh.",
+        diagram: {
+          nodes: [
+            { id: "hp", c: 0, r: 0, t: "HP pekerja", s: "Aplikasi HSE", k: "dev" },
+            { id: "pc", c: 0, r: 1, t: "Browser laptop", s: "HSE officer", k: "dev" },
+            { id: "usb", c: 1, r: 0, t: "Kabel USB", s: "adb reverse tcp:8000", k: "net" },
+            { id: "be", c: 2, r: 0, t: "Backend Django", s: "laptop :8000", k: "srv" },
+            { id: "web", c: 2, r: 1, t: "Web dashboard", s: "laptop :5173", k: "srv" }
+          ],
+          edges: [["hp", "usb", "127.0.0.1:8000"], ["usb", "be", ""], ["pc", "web", "localhost:5173"], ["web", "be", "/api"]]
+        } },
+      { id: "wifi", name: "Satu WiFi", tag: "Tanpa kabel", tagCls: "info", desc: "HP dan laptop di WiFi yang sama. IP laptop bisa berubah.",
+        title: "HP dan laptop di WiFi yang sama",
+        lead: "HP memanggil backend lewat IP laptop di jaringan WiFi. Perlu izin firewall port 8000, dan IP harus dicek ulang bila pindah WiFi atau router dinyalakan ulang.",
+        diagram: {
+          nodes: [
+            { id: "hp", c: 0, r: 0, t: "HP pekerja", s: "Aplikasi HSE", k: "dev" },
+            { id: "pc", c: 0, r: 1, t: "Browser laptop", s: "HSE officer", k: "dev" },
+            { id: "wifi", c: 1, r: 0, t: "Router WiFi", s: "{IP}:8000", k: "net" },
+            { id: "be", c: 2, r: 0, t: "Backend Django", s: "laptop :8000", k: "srv" },
+            { id: "web", c: 2, r: 1, t: "Web dashboard", s: "laptop :5173", k: "srv" }
+          ],
+          edges: [["hp", "wifi", "http"], ["wifi", "be", "firewall 8000"], ["pc", "web", "localhost:5173"], ["web", "be", "/api"]]
+        } }
+    ],
+    remote: [
+      { id: "vps", name: "VPS + domain", tag: "Disarankan", tagCls: "", desc: "Server sewaan online 24 jam dengan HTTPS. Untuk operasional sungguhan.",
+        title: "Server VPS dengan domain dan HTTPS",
+        lead: "Semua pengguna membuka https://{DOMAIN}. Caddy mengurus sertifikat HTTPS, Nginx menyajikan web dan meneruskan /api ke Django, data di PostgreSQL. Laptop Anda boleh dimatikan.",
+        diagram: {
+          nodes: [
+            { id: "hp", c: 0, r: 0, t: "HP pekerja", s: "4G/5G di proyek", k: "dev" },
+            { id: "pc", c: 0, r: 1, t: "Laptop manajemen", s: "browser", k: "dev" },
+            { id: "net", c: 1, r: 0, t: "Internet + DNS", s: "{DOMAIN}", k: "net" },
+            { id: "caddy", c: 2, r: 0, t: "Caddy HTTPS", s: "{VPSIP}:443", k: "srv" },
+            { id: "web", c: 3, r: 0, t: "Nginx + web", s: "dashboard & /media", k: "srv" },
+            { id: "api", c: 3, r: 1, t: "Django API", s: "Gunicorn", k: "srv" },
+            { id: "db", c: 3, r: 2, t: "PostgreSQL", s: "data + backup harian", k: "srv" }
+          ],
+          edges: [["hp", "net", "https"], ["pc", "net", "https"], ["net", "caddy", ""], ["caddy", "web", ""], ["web", "api", "/api /admin"], ["api", "db", ""]]
+        } },
+      { id: "cf", name: "PC kantor + Cloudflare", tag: "Tanpa sewa server", tagCls: "info", desc: "PC kantor yang selalu menyala dibuka ke internet lewat tunnel. Perlu domain di Cloudflare.",
+        title: "PC kantor dibuka lewat Cloudflare Tunnel",
+        lead: "PC kantor menjalankan seluruh aplikasi dengan Docker. Program cloudflared membuat koneksi keluar ke Cloudflare, sehingga tidak perlu IP publik atau buka port router. Pengguna membuka https://{DOMAIN}.",
+        diagram: {
+          nodes: [
+            { id: "hp", c: 0, r: 0, t: "HP pekerja", s: "4G/5G", k: "dev" },
+            { id: "pc", c: 0, r: 1, t: "Laptop manajemen", s: "browser", k: "dev" },
+            { id: "cf", c: 1, r: 0, t: "Cloudflare", s: "{DOMAIN}", k: "net" },
+            { id: "tun", c: 2, r: 0, t: "cloudflared", s: "di PC kantor", k: "net" },
+            { id: "web", c: 3, r: 0, t: "Nginx + web", s: "PC kantor :8080", k: "srv" },
+            { id: "api", c: 3, r: 1, t: "Django API", s: "Docker", k: "srv" },
+            { id: "db", c: 3, r: 2, t: "PostgreSQL", s: "Docker", k: "srv" }
+          ],
+          edges: [["hp", "cf", "https"], ["pc", "cf", "https"], ["cf", "tun", "tunnel"], ["tun", "web", "localhost:8080"], ["web", "api", "/api"], ["api", "db", ""]]
+        } },
+      { id: "quick", name: "Quick Tunnel", tag: "Uji coba 1-2 hari", tagCls: "warn", desc: "Gratis, tanpa domain. Alamat berganti tiap dijalankan dan laptop harus menyala.",
+        title: "Uji coba cepat dengan Cloudflare Quick Tunnel",
+        lead: "Laptop Anda membuka alamat acak *.trycloudflare.com. Satu alamat cukup untuk web dan aplikasi, karena web dashboard meneruskan /api ke backend. Jangan dipakai untuk operasional, terutama SOS.",
+        diagram: {
+          nodes: [
+            { id: "hp", c: 0, r: 0, t: "HP pekerja", s: "4G/5G", k: "dev" },
+            { id: "pc", c: 0, r: 1, t: "Manajemen", s: "browser", k: "dev" },
+            { id: "cf", c: 1, r: 0, t: "trycloudflare.com", s: "alamat acak", k: "net" },
+            { id: "tun", c: 2, r: 0, t: "cloudflared", s: "di laptop Anda", k: "net" },
+            { id: "web", c: 3, r: 0, t: "Web dashboard", s: "laptop :5173", k: "srv" },
+            { id: "api", c: 3, r: 1, t: "Backend Django", s: "laptop :8000", k: "srv" }
+          ],
+          edges: [["hp", "cf", "https"], ["pc", "cf", "https"], ["cf", "tun", ""], ["tun", "web", ""], ["web", "api", "/api"]]
+        } },
+      { id: "ts", name: "Tailscale", tag: "Jaringan privat", tagCls: "info", desc: "Laptop dan HP tim tergabung dalam satu jaringan privat. Tanpa domain, setiap HP pasang aplikasi Tailscale.",
+        title: "Jaringan privat Tailscale",
+        lead: "Setiap HP tim dan laptop/PC server memasang Tailscale dan masuk ke jaringan yang sama. HP memanggil server lewat IP Tailscale {TSIP} dari mana saja, selama ada internet. Server tidak terlihat dari internet umum.",
+        diagram: {
+          nodes: [
+            { id: "hp", c: 0, r: 0, t: "HP pekerja", s: "+ Tailscale", k: "dev" },
+            { id: "pc", c: 0, r: 1, t: "Laptop manajemen", s: "+ Tailscale", k: "dev" },
+            { id: "ts", c: 1, r: 0, t: "Jaringan Tailscale", s: "terenkripsi", k: "net" },
+            { id: "api", c: 2, r: 0, t: "Backend Django", s: "{TSIP}:8000", k: "srv" },
+            { id: "web", c: 2, r: 1, t: "Web dashboard", s: "{TSIP}:5173", k: "srv" }
+          ],
+          edges: [["hp", "ts", "http"], ["pc", "ts", ""], ["ts", "api", ""], ["ts", "web", ""], ["web", "api", "/api"]]
+        } }
+    ]
+  };
+
+  var COMPARE = [
+    { id: "vps", cara: "VPS + domain", biaya: "Sewa VPS bulanan + domain tahunan", stabil: ["g", "Sangat stabil, online 24 jam"], domain: "Ya", nyala: "Tidak", cocok: "Operasional harian seluruh tim" },
+    { id: "cf", cara: "PC kantor + Cloudflare", biaya: "Domain saja; tunnel tanpa biaya sewa server", stabil: ["y", "Bergantung listrik dan internet kantor"], domain: "Ya, dikelola di Cloudflare", nyala: "Ya, PC kantor", cocok: "Kantor yang sudah punya PC selalu menyala" },
+    { id: "quick", cara: "Quick Tunnel", biaya: "Gratis", stabil: ["r", "Alamat berganti tiap dijalankan"], domain: "Tidak", nyala: "Ya, laptop Anda", cocok: "Demo atau uji coba 1-2 hari" },
+    { id: "ts", cara: "Tailscale", biaya: "Ada paket gratis dengan batasan; cek syarat untuk perusahaan", stabil: ["y", "Stabil selama server menyala"], domain: "Tidak", nyala: "Ya, laptop/PC server", cocok: "Tim kecil, data tidak boleh terbuka ke internet" }
+  ];
+
+  /* ================= data: langkah ================= */
+  // s: {id, t: judul, w: dikerjakan di mana, p: [paragraf html], li: [butir html], code: [{l: label, x: teks}], n: [catatan], nw: catatan peringatan}
+  var MANIFEST = [
+    '<manifest xmlns:android="http://schemas.android.com/apk/res/android">',
+    '    <uses-permission android:name="android.permission.INTERNET"/>',
+    '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>',
+    '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>',
+    '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>',
+    '    <uses-permission android:name="android.permission.CAMERA"/>',
+    '',
+    '    <application',
+    '        android:label="HSE K3"',
+    '        android:name="${applicationName}"',
+    '        android:icon="@mipmap/ic_launcher"',
+    '        android:usesCleartextTraffic="true">',
+    '        <activity',
+    '            android:name=".MainActivity"',
+    '            android:exported="true"',
+    '            android:launchMode="singleTop"',
+    '            android:taskAffinity=""',
+    '            android:theme="@style/LaunchTheme"',
+    '            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"',
+    '            android:hardwareAccelerated="true"',
+    '            android:windowSoftInputMode="adjustResize">',
+    '            <meta-data',
+    '                android:name="io.flutter.embedding.android.NormalTheme"',
+    '                android:resource="@style/NormalTheme"/>',
+    '            <intent-filter>',
+    '                <action android:name="android.intent.action.MAIN"/>',
+    '                <category android:name="android.intent.category.LAUNCHER"/>',
+    '            </intent-filter>',
+    '        </activity>',
+    '        <meta-data android:name="flutterEmbedding" android:value="2"/>',
+    '    </application>',
+    '',
+    '    <queries>',
+    '        <intent>',
+    '            <action android:name="android.intent.action.PROCESS_TEXT"/>',
+    '            <data android:mimeType="text/plain"/>',
+    '        </intent>',
+    '        <intent>',
+    '            <action android:name="android.intent.action.DIAL"/>',
+    '        </intent>',
+    '    </queries>',
+    '</manifest>'
+  ].join("\n");
+
+  var PHASES = {
+    lokal_setup: { title: "Persiapan di laptop (sekali saja)", steps: [
+      { id: "l-alat", t: "Pastikan alat sudah terpasang", w: "PowerShell di laptop",
+        p: ["Flutter, Android Studio, Android SDK, dan NDK sudah Anda pasang. Cek sekali lagi semuanya terbaca."],
+        code: [{ l: "PowerShell", x: "python --version\nnode --version\nflutter doctor" }],
+        n: ["Baris <b>Visual Studio</b> bertanda X di flutter doctor diabaikan; itu hanya untuk aplikasi desktop Windows."] },
+      { id: "l-ps", t: "Izinkan skrip PowerShell", w: "PowerShell di laptop",
+        p: ["Tanpa ini, perintah aktivasi Python ditolak dengan pesan <code>running scripts is disabled</code>. Ketik <code>Y</code> bila ditanya."],
+        code: [{ l: "PowerShell", x: "Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned" }] },
+      { id: "l-be", t: "Siapkan backend dan data contoh", w: "Terminal backend di VS Code",
+        p: ["Membuat lingkungan Python khusus proyek, memasang library, membuat database, dan mengisi 7 akun demo (password <code>hse12345</code>)."],
+        code: [{ l: "PowerShell", x: "cd {DIR}\\backend\npython -m venv .venv\n.venv\\Scripts\\activate\npip install -r requirements.txt\ncopy .env.example .env\npython manage.py migrate\npython manage.py seed_demo" }],
+        n: ["Pastikan muncul <code>(.venv)</code> di awal baris setelah activate. Aktifkan venv di folder <b>backend</b>, bukan venv lain."] },
+      { id: "l-run", t: "Jalankan backend", w: "Terminal backend, biarkan terbuka",
+        code: [{ l: "PowerShell", x: "python manage.py runserver 0.0.0.0:8000" }],
+        p2: ["Berhasil bila muncul <code>Starting development server at http://0.0.0.0:8000/</code>. Buka http://localhost:8000/admin dan login <code>admin</code> / <code>hse12345</code>."],
+        n: ["Restart backend = tekan <kbd>Ctrl+C</kbd> di terminal ini, lalu jalankan perintah di atas lagi. Wajib setelah mengubah file <code>.env</code>."] },
+      { id: "l-web", t: "Jalankan web dashboard", w: "Terminal web, biarkan terbuka",
+        code: [{ l: "PowerShell", x: "cd {DIR}\\web\nnpm install\nnpm run dev" }],
+        p2: ["Buka http://localhost:5173 dan login <code>hse</code> / <code>hse12345</code>. Papan kuning \"hari tanpa kecelakaan\" berarti web dan backend sudah tersambung."] },
+      { id: "l-create", t: "Buat folder Android untuk aplikasi", w: "Terminal mobile",
+        code: [{ l: "PowerShell", x: "cd {DIR}\\mobile\nflutter create --org com.perusahaan --project-name hse_k3_mobile --platforms android,ios .\nRemove-Item test\\widget_test.dart\nflutter pub get" }],
+        nw: "Perhatikan <b>spasi lalu titik</b> di akhir baris flutter create. Tanpa itu Flutter meminta nama folder atau menolak <code>ios.</code>." },
+      { id: "l-manifest", t: "Ganti isi AndroidManifest.xml", w: "VS Code",
+        p: ["Buka <code>mobile\\android\\app\\src\\main\\AndroidManifest.xml</code>, tekan <kbd>Ctrl+A</kbd> lalu <kbd>Delete</kbd>, tempel isi berikut, lalu <kbd>Ctrl+S</kbd>."],
+        code: [{ l: "XML", x: MANIFEST }] },
+      { id: "l-gradle", t: "Sesuaikan Gradle untuk laptop RAM 8 GB", w: "VS Code",
+        p: ["Di <code>mobile\\android\\gradle.properties</code>, ganti baris <code>org.gradle.jvmargs=...</code> dan tambahkan tiga baris di bawahnya. Ini mencegah error <code>Out of memory</code> dan <code>different roots</code>."],
+        code: [
+          { l: "gradle.properties", x: "org.gradle.jvmargs=-Xmx2G -XX:MaxMetaspaceSize=512m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8\nkotlin.incremental=false\nkotlin.daemon.jvmargs=-Xmx1G\norg.gradle.workers.max=2" },
+          { l: "android\\app\\build.gradle.kts, di dalam android { }", x: "ndkVersion = \"30.0.16248370\"" }
+        ],
+        n: ["Nomor ndkVersion harus sama dengan nama folder di <code>%LOCALAPPDATA%\\Android\\Sdk\\ndk</code>. Cek dengan <code>dir \"$env:LOCALAPPDATA\\Android\\Sdk\\ndk\"</code>."] },
+      { id: "l-hp", t: "Sambungkan HP dan pasang aplikasi", w: "HP + terminal mobile",
+        li: ["Di HP: Pengaturan, Tentang ponsel, ketuk <b>Nomor bentukan</b> 7 kali.", "Opsi pengembang: nyalakan <b>USB debugging</b>.", "Colok kabel data, pilih <b>Selalu izinkan</b> pada popup di HP.", "Tutup Android Studio dan Chrome agar RAM cukup."],
+        code: [{ l: "PowerShell", x: "flutter devices\nflutter run" }],
+        p2: ["Build pertama 7 sampai 30 menit. Selesai bila muncul <code>Built build\\app\\outputs\\flutter-apk\\app-debug.apk</code> dan aplikasi terbuka di HP. Saat tersambung: <kbd>r</kbd> hot reload, <kbd>R</kbd> restart, <kbd>q</kbd> berhenti."],
+        n: ["<code>Lost connection to device</code> hanya berarti kabel debug terputus. Aplikasi tetap terpasang dan bisa dibuka dari laci aplikasi."] }
+    ] },
+    usb: { title: "Hubungkan HP lewat kabel USB", steps: [
+      { id: "u-rev", t: "Teruskan port 8000 lewat kabel", w: "PowerShell di laptop",
+        code: [{ l: "PowerShell", x: "& \"$env:LOCALAPPDATA\\Android\\Sdk\\platform-tools\\adb.exe\" reverse tcp:8000 tcp:8000" }],
+        p2: ["Jalankan ulang setiap kali kabel dicabut-pasang atau HP restart."] },
+      { id: "u-app", t: "Atur alamat server di aplikasi", w: "Di HP",
+        li: ["Buka aplikasi HSE K3, ketuk <b>Pengaturan server</b>.", "Isi <code>http://127.0.0.1:8000</code>, lalu Simpan.", "Login <code>pekerja1</code> / <code>hse12345</code>."],
+        n: ["Alamat 127.0.0.1 hanya bekerja selama kabel tersambung dan adb reverse aktif."] }
+    ] },
+    wifi: { title: "Hubungkan HP lewat WiFi yang sama", steps: [
+      { id: "w-net", t: "Pastikan satu jaringan WiFi", w: "Laptop dan HP",
+        li: ["Sambungkan laptop dan HP ke WiFi yang sama.", "Matikan <b>Tethering USB</b> di HP (Pengaturan, Koneksi, Hotspot seluler dan Tethering).", "Matikan data seluler HP sementara, agar tidak berpindah jaringan."],
+        code: [{ l: "PowerShell", x: "ipconfig" }],
+        p: ["Catat <b>IPv4 Address</b> pada bagian <b>Wireless LAN adapter Wi-Fi</b>, lalu isikan di kolom \"IP laptop di WiFi\" di atas. Semua perintah di halaman ini ikut berubah."] },
+      { id: "w-fw", t: "Buka port 8000 di Windows Firewall", w: "PowerShell sebagai Administrator",
+        p: ["Klik kanan tombol Start, pilih <b>Terminal (Admin)</b>, lalu jalankan:"],
+        code: [{ l: "PowerShell (Admin)", x: "New-NetFirewallRule -DisplayName \"HSE Django 8000\" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -Profile Private,Public" }] },
+      { id: "w-test", t: "Tes dari browser HP", w: "Di HP",
+        p: ["Buka <code>http://{IP}:8000/admin</code> di browser HP. Bila halaman login admin muncul, jaringan sudah benar."],
+        n: ["Muncul <code>DisallowedHost</code>? Versi lama backend masih membatasi IP. Tambahkan <code>{IP}</code> ke <code>ALLOWED_HOSTS</code> di <code>backend\\.env</code>, simpan, lalu restart backend. Versi zip terbaru menerima semua IP saat <code>DEBUG=True</code>."] },
+      { id: "w-app", t: "Atur alamat server di aplikasi", w: "Di HP",
+        li: ["Ketuk <b>Pengaturan server</b>, isi <code>http://{IP}:8000</code>, Simpan.", "Login <code>pekerja1</code> / <code>hse12345</code>."] }
+    ] },
+    lokal_end: { title: "Uji alur dan rutinitas harian", steps: [
+      { id: "e-uji", t: "Uji alur dari HP sampai dashboard", w: "HP + browser",
+        li: ["HP <code>pekerja1</code>: Lapor bahaya + foto. Muncul di web menu Laporan insiden.",
+          "Web <code>hse</code>: buka laporan, Tindak lanjut, Diverifikasi. Status di HP berubah setelah tarik layar.",
+          "HP: ajukan PTW. Web <code>pengawas</code> setujui, lalu <code>hse</code> setujui. Status menjadi Aktif.",
+          "HP: tombol DARURAT, tahan 2 detik. Banner merah muncul di web dalam 10 detik.",
+          "HP mode pesawat, lapor bahaya, matikan mode pesawat. Laporan terkirim otomatis."] },
+      { id: "e-harian", t: "Menjalankan lagi setelah laptop restart", w: "3 terminal",
+        code: [{ l: "Terminal backend", x: "cd {DIR}\\backend\n.venv\\Scripts\\activate\npython manage.py runserver 0.0.0.0:8000" },
+          { l: "Terminal web", x: "cd {DIR}\\web\nnpm run dev" },
+          { l: "Terminal mobile (hanya bila mengubah kode aplikasi)", x: "cd {DIR}\\mobile\nflutter run" }],
+        n: ["Aplikasi yang sudah terpasang di HP bisa langsung dibuka tanpa flutter run. Bila memakai kabel, jalankan lagi perintah adb reverse."] }
+    ] },
+
+    remote_start: { title: "Sebelum mulai", steps: [
+      { id: "r-ok", t: "Pastikan aplikasi sudah berjalan di laptop", w: "Laptop",
+        p: ["Selesaikan dulu bagian <a href=\"#lokal\" data-go=\"lokal\">Uji coba di laptop</a> sampai login dari HP berhasil. Cara mana pun di bawah memakai kode yang sama."],
+        n: ["Unduh <code>hse-k3-digital.zip</code> versi terbaru dari percakapan dengan Claude. Versi ini sudah berisi <code>docker-compose.prod.yml</code>, <code>deploy/Caddyfile</code>, dan <code>deploy/backup.sh</code>."] }
+    ] },
+    vps: { title: "Server VPS dengan domain dan HTTPS", steps: [
+      { id: "v-sewa", t: "Sewa VPS dan catat IP publiknya", w: "Situs penyedia VPS",
+        li: ["Pilih lokasi <b>Jakarta</b> agar cepat untuk tim di Indonesia.", "Spesifikasi cukup: 2 vCPU, RAM 4 GB, SSD 40 GB, Ubuntu 24.04.", "Catat IP publik dan password root, isikan IP di kolom \"IP publik VPS\" di atas."] },
+      { id: "v-dns", t: "Arahkan domain ke VPS", w: "Pengelola DNS domain",
+        p: ["Buat <b>A record</b> untuk nama <code>{DOMAIN}</code> yang mengarah ke <code>{VPSIP}</code>. Tunggu 5 sampai 30 menit, lalu cek dari laptop:"],
+        code: [{ l: "PowerShell", x: "nslookup {DOMAIN}" }],
+        n: ["Hasilnya harus menampilkan {VPSIP}. Bila belum, HTTPS di langkah berikutnya akan gagal dibuat."] },
+      { id: "v-ssh", t: "Masuk ke VPS dan pasang Docker", w: "PowerShell di laptop, lalu terminal VPS",
+        code: [{ l: "PowerShell", x: "ssh root@{VPSIP}" },
+          { l: "Terminal VPS", x: "curl -fsSL https://get.docker.com | sh\nufw allow OpenSSH\nufw allow 80/tcp\nufw allow 443/tcp\nufw --force enable" }] },
+      { id: "v-upload", t: "Kirim kode ke VPS", w: "PowerShell di laptop (jendela baru)",
+        p: ["Kirim file zip terbaru dari folder Downloads ke VPS, lalu ekstrak di VPS."],
+        code: [{ l: "PowerShell", x: "scp \"$HOME\\Downloads\\hse-k3-digital.zip\" root@{VPSIP}:/root/" },
+          { l: "Terminal VPS", x: "apt-get install -y unzip\nunzip hse-k3-digital.zip\ncd hse-k3-digital" }],
+        n: ["Bila memakai GitHub, ganti langkah ini dengan <code>git clone</code> repo Anda."] },
+      { id: "v-env", t: "Isi konfigurasi server", w: "Terminal VPS",
+        p: ["Perintah ini mengisi domain dan membuat password database serta kunci rahasia secara acak."],
+        code: [{ l: "Terminal VPS", x: "cp .env.prod.example .env.prod\nsed -i \"s/^DOMAIN=.*/DOMAIN={DOMAIN}/\" .env.prod\nsed -i \"s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/\" .env.prod\nsed -i \"s/^SECRET_KEY=.*/SECRET_KEY=$(openssl rand -hex 32)/\" .env.prod\ncat .env.prod" }],
+        nw: "Simpan isi <code>.env.prod</code> di tempat aman. Jangan dibagikan atau di-upload ke GitHub." },
+      { id: "v-up", t: "Jalankan seluruh aplikasi", w: "Terminal VPS",
+        code: [{ l: "Terminal VPS", x: "docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build\ndocker compose -f docker-compose.prod.yml --env-file .env.prod ps" }],
+        p2: ["Build pertama 5 sampai 10 menit. Semua layanan (db, backend, web, caddy) harus berstatus <b>running</b>."] },
+      { id: "v-admin", t: "Buat akun admin", w: "Terminal VPS",
+        code: [{ l: "Terminal VPS", x: "docker compose -f docker-compose.prod.yml --env-file .env.prod exec backend python manage.py createsuperuser" }],
+        n: ["Untuk pilot dengan data contoh, jalankan juga perintah yang sama dengan <code>seed_demo</code> di ujungnya. Jangan jalankan seed_demo setelah dipakai sungguhan."] },
+      { id: "v-test", t: "Buka dari mana saja", w: "Browser",
+        p: ["Buka <code>https://{DOMAIN}</code> (web dashboard) dan <code>https://{DOMAIN}/admin</code> (back-office). Gembok di browser menandakan HTTPS aktif."],
+        code: [{ l: "Terminal VPS, bila HTTPS gagal", x: "docker compose -f docker-compose.prod.yml --env-file .env.prod logs caddy --tail 50" }] },
+      { id: "v-backup", t: "Jadwalkan backup harian", w: "Terminal VPS",
+        p: ["Jalankan <code>crontab -e</code>, pilih editor nano, tambahkan baris berikut di paling bawah, simpan dengan <kbd>Ctrl+O</kbd> lalu <kbd>Ctrl+X</kbd>."],
+        code: [{ l: "crontab", x: "0 2 * * * cd /root/hse-k3-digital && sh deploy/backup.sh >> backup.log 2>&1" },
+          { l: "PowerShell di laptop, salin backup ke laptop sesekali", x: "scp -r root@{VPSIP}:/root/hse-k3-digital/backups D:\\backup-hse" }] },
+      { id: "v-update", t: "Cara memperbarui aplikasi nanti", w: "Terminal VPS",
+        p: ["Setelah kode diubah dan dikirim ulang ke VPS, jalankan:"],
+        code: [{ l: "Terminal VPS", x: "cd /root/hse-k3-digital\ndocker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build" }],
+        n: ["Data di database dan foto tidak hilang; tersimpan di volume Docker terpisah dari kode."] }
+    ] },
+    cf: { title: "PC kantor dengan Cloudflare Tunnel", steps: [
+      { id: "c-pc", t: "Siapkan PC kantor", w: "PC kantor",
+        li: ["PC Windows yang menyala terus, RAM disarankan 8 GB ke atas.", "Matikan sleep: Pengaturan, Sistem, Daya, Layar dan tidur, pilih <b>Tidak pernah</b>.", "Pasang Docker Desktop, lalu restart PC."],
+        code: [{ l: "PowerShell", x: "winget install -e --id Docker.DockerDesktop" }] },
+      { id: "c-run", t: "Jalankan aplikasi di PC kantor", w: "PowerShell di folder proyek PC kantor",
+        p: ["Ekstrak zip terbaru, misalnya ke <code>C:\\hse-k3-digital</code>. Buat file <code>.env</code> berisi alamat publik dan kunci rahasia, lalu jalankan Docker."],
+        code: [{ l: "PowerShell", x: "cd C:\\hse-k3-digital\nSet-Content .env \"PUBLIC_URL=https://{DOMAIN}\"\nAdd-Content .env \"SECURE_COOKIES=True\"\nAdd-Content .env (\"SECRET_KEY=\" + -join ((48..57)+(97..122) | Get-Random -Count 40 | ForEach-Object {[char]$_}))\ndocker compose up -d --build\ndocker compose exec backend python manage.py createsuperuser" }],
+        p2: ["Cek http://localhost:8080 di PC kantor. Web dashboard harus muncul."] },
+      { id: "c-dom", t: "Pindahkan pengelolaan domain ke Cloudflare", w: "dash.cloudflare.com",
+        li: ["Buat akun Cloudflare, pilih <b>Add a domain</b>, masukkan domain utama Anda.", "Ganti nameserver di tempat Anda membeli domain dengan dua nameserver dari Cloudflare.", "Tunggu status domain menjadi <b>Active</b> (beberapa menit sampai beberapa jam)."] },
+      { id: "c-tun", t: "Buat tunnel dan pasang di PC kantor", w: "Dashboard Cloudflare + PC kantor",
+        li: ["Buka <b>Zero Trust</b>, lalu <b>Networks</b>, <b>Tunnels</b>, <b>Create a tunnel</b>, pilih <b>Cloudflared</b>.", "Beri nama, misalnya <code>hse-kantor</code>.", "Pilih Windows, salin perintah instal yang ditampilkan, jalankan di PowerShell (Admin) di PC kantor.", "Di bagian Public hostname: subdomain dan domain sesuai <code>{DOMAIN}</code>, Service <b>HTTP</b>, URL <code>localhost:8080</code>."],
+        n: ["Tampilan dashboard Cloudflare bisa sedikit berbeda; cari menu Tunnels bila letaknya berubah. Tunnel berjalan sebagai service Windows dan otomatis aktif setelah PC restart."] },
+      { id: "c-test", t: "Tes dari jaringan lain", w: "HP dengan data seluler",
+        p: ["Matikan WiFi HP, buka <code>https://{DOMAIN}</code>. Web dashboard harus muncul tanpa peringatan keamanan."] }
+    ] },
+    quick: { title: "Uji coba cepat dengan Quick Tunnel", steps: [
+      { id: "q-run", t: "Pastikan backend dan web berjalan di laptop", w: "Terminal backend dan web",
+        p: ["Kedua terminal dari bagian Uji coba di laptop harus tetap terbuka."] },
+      { id: "q-inst", t: "Pasang dan jalankan cloudflared", w: "PowerShell di laptop (terminal baru)",
+        code: [{ l: "PowerShell", x: "winget install --id Cloudflare.cloudflared -e\ncloudflared tunnel --url http://localhost:5173" }],
+        p2: ["Tunggu muncul alamat seperti <code>https://kata-kata-acak.trycloudflare.com</code>. Salin dan isikan di kolom \"Alamat Quick Tunnel\" di atas. Biarkan terminal ini terbuka."],
+        n: ["Bila web menampilkan <code>Blocked request. This host is not allowed</code>, pastikan <code>web\\vite.config.js</code> berisi <code>allowedHosts: true</code> (sudah ada di zip terbaru), lalu jalankan ulang <code>npm run dev</code>."] },
+      { id: "q-share", t: "Bagikan alamat ke tim", w: "WhatsApp ke tim",
+        li: ["Manajemen membuka <code>{TUNNEL}</code> di browser.", "Pekerja: di aplikasi, Pengaturan server, isi <code>{TUNNEL}</code>.", "Satu alamat cukup untuk web dan aplikasi."],
+        nw: "Alamat berganti setiap cloudflared dijalankan ulang, dan semua akses berhenti saat laptop mati atau tidur. Pakai hanya untuk demo." }
+    ] },
+    ts: { title: "Jaringan privat dengan Tailscale", steps: [
+      { id: "t-pc", t: "Pasang Tailscale di laptop server", w: "PowerShell di laptop",
+        code: [{ l: "PowerShell", x: "winget install --id Tailscale.Tailscale -e" }],
+        p2: ["Buka Tailscale dari system tray, login dengan akun perusahaan. Lalu lihat IP Tailscale laptop dan isikan di kolom \"IP Tailscale laptop\":"],
+        code2: [{ l: "PowerShell", x: "tailscale ip -4" }] },
+      { id: "t-fw", t: "Buka port 8000 dan 5173", w: "PowerShell sebagai Administrator",
+        code: [{ l: "PowerShell (Admin)", x: "New-NetFirewallRule -DisplayName \"HSE 8000 5173\" -Direction Inbound -Protocol TCP -LocalPort 8000,5173 -Action Allow -Profile Private,Public" }],
+        p2: ["Jalankan web dengan akses jaringan agar bisa dibuka dari laptop lain:"],
+        code2: [{ l: "Terminal web", x: "npm run dev -- --host" }] },
+      { id: "t-hp", t: "Pasang Tailscale di HP tiap anggota tim", w: "HP tim",
+        li: ["Pasang aplikasi <b>Tailscale</b> dari Play Store.", "Login dengan akun yang diundang ke jaringan perusahaan (undang lewat admin console Tailscale).", "Nyalakan koneksi Tailscale di HP."] },
+      { id: "t-app", t: "Atur alamat server", w: "HP dan laptop tim",
+        li: ["Aplikasi HSE: Pengaturan server, isi <code>http://{TSIP}:8000</code>.", "Manajemen: buka <code>http://{TSIP}:5173</code> dengan Tailscale menyala di laptopnya."],
+        n: ["Laptop atau PC server harus menyala. Untuk PC kantor permanen, gabungkan dengan Docker: <code>docker compose up -d</code> lalu pakai <code>http://{TSIP}:8080</code>."] }
+    ] },
+    remote_end: { title: "Bagikan aplikasi ke tim", steps: [
+      { id: "d-url", t: "Tanam alamat server di aplikasi", w: "VS Code",
+        p: ["Di <code>mobile\\lib\\config.dart</code>, ubah alamat default dan nomor darurat lokasi proyek, agar pekerja tidak perlu mengisi Pengaturan server."],
+        code: [{ l: "config.dart", x: "static const String defaultBaseUrl = 'https://{DOMAIN}';\nstatic const String nomorDarurat = '112';" }],
+        n: ["Untuk Quick Tunnel atau Tailscale, isi alamat yang sesuai ({TUNNEL} atau http://{TSIP}:8000)."] },
+      { id: "d-clear", t: "Matikan izin HTTP biasa (khusus server HTTPS)", w: "VS Code",
+        p: ["Bila server memakai <code>https://</code> (VPS atau Cloudflare), hapus baris <code>android:usesCleartextTraffic=\"true\"</code> dari AndroidManifest.xml. Untuk Tailscale yang memakai <code>http://</code>, biarkan."] },
+      { id: "d-build", t: "Buat file APK rilis", w: "Terminal mobile",
+        code: [{ l: "PowerShell", x: "cd {DIR}\\mobile\nflutter build apk --release" }],
+        p2: ["Hasil: <code>mobile\\build\\app\\outputs\\flutter-apk\\app-release.apk</code>. Versi rilis lebih cepat dan ringan dari versi debug."] },
+      { id: "d-share", t: "Kirim APK ke tim", w: "WhatsApp / Google Drive",
+        li: ["Kirim file APK lewat WhatsApp atau Google Drive.", "Di HP pekerja, izinkan <b>Instal aplikasi tidak dikenal</b> untuk WhatsApp atau Drive saat diminta.", "Alternatif rapi: Google Play Console jalur Internal testing (butuh akun developer Google Play dan kunci tanda tangan sendiri)."] },
+      { id: "d-akun", t: "Buat akun setiap anggota tim", w: "https://{DOMAIN}/admin",
+        li: ["Pengguna, Tambah: isi username, password, <b>role</b> (Pekerja, Pengawas, HSE Officer, Manajemen), departemen.", "Isi <b>No. HP</b> format 628xxx agar notifikasi WhatsApp sampai.", "Bagikan username dan password ke masing-masing pekerja secara pribadi."] }
+    ] }
+  };
+
+  var FAQ = [
+    { q: "running scripts is disabled on this system", a: ["Kebijakan skrip Windows memblokir activate. Jalankan sekali:"], code: "Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned" },
+    { q: "No option specified for the output directory / \"ios.\" is not an allowed value", a: ["Perintah flutter create kurang <b>spasi lalu titik</b> di akhir: <code>--platforms android,ios .</code>"] },
+    { q: "DisallowedHost: Invalid HTTP_HOST header", a: ["IP belum diizinkan backend versi lama. Tambahkan IP ke <code>ALLOWED_HOSTS</code> di <code>backend\\.env</code>, <b>simpan</b> (titik putih di tab VS Code harus hilang), lalu restart backend. Zip terbaru menerima semua IP saat DEBUG=True."] },
+    { q: "Error parsing LocalFile: AndroidManifest.xml", a: ["Ada tag XML yang rusak. Ganti seluruh isi file dengan versi lengkap di langkah \"Ganti isi AndroidManifest.xml\"."] },
+    { q: "Android sdkmanager did not install NDK", a: ["Pasang NDK lewat Android Studio, SDK Manager, SDK Tools, centang <b>Show Package Details</b>, NDK (Side by side). Lalu samakan <code>ndkVersion</code> di <code>android\\app\\build.gradle.kts</code> dengan nama folder di <code>Sdk\\ndk</code>."] },
+    { q: "Could not close incremental caches / this and base files have different roots", a: ["Proyek di drive D: dan cache Flutter di drive C:. Tambahkan <code>kotlin.incremental=false</code> ke <code>android\\gradle.properties</code>, lalu:"], code: "flutter clean\nflutter pub get\nflutter run" },
+    { q: "error: Out of memory / The Dart compiler exited unexpectedly", a: ["Gradle memakai terlalu banyak RAM. Terapkan pengaturan di langkah \"Sesuaikan Gradle untuk laptop RAM 8 GB\", tutup Android Studio dan Chrome, lalu matikan proses Gradle lama:"], code: "cd {DIR}\\mobile\\android\n.\\gradlew --stop\ncd .." },
+    { q: "SocketException: No route to host", a: ["HP tidak bisa menjangkau laptop. Biasanya laptop pindah jaringan (WiFi terputus, memakai tethering USB) atau IP berubah. Jalankan <code>ipconfig</code>, atau pakai cara Kabel USB dengan adb reverse yang tidak bergantung jaringan."] },
+    { q: "Server tidak terjangkau / Tidak ada koneksi ke server (di aplikasi)", a: ["Cek backend masih berjalan, alamat di Pengaturan server benar, dan tes alamat yang sama dari browser HP. Untuk kabel USB, jalankan ulang adb reverse."] },
+    { q: "Blocked request. This host is not allowed", a: ["Vite menolak alamat tunnel. Pastikan <code>allowedHosts: true</code> ada di <code>web\\vite.config.js</code>, lalu jalankan ulang <code>npm run dev</code>."] },
+    { q: "CSRF verification failed saat login /admin lewat domain", a: ["Domain belum terdaftar sebagai asal tepercaya. Di VPS, pastikan <code>DOMAIN</code> di <code>.env.prod</code> benar lalu jalankan ulang compose. Di PC kantor, cek <code>PUBLIC_URL=https://{DOMAIN}</code> di file <code>.env</code>, lalu <code>docker compose up -d</code>."] },
+    { q: "HTTPS tidak aktif / sertifikat gagal (Caddy)", a: ["Biasanya DNS belum mengarah ke VPS atau port 80/443 tertutup. Cek <code>nslookup {DOMAIN}</code>, perintah ufw di langkah VPS, lalu lihat log:"], code: "docker compose -f docker-compose.prod.yml --env-file .env.prod logs caddy --tail 50" },
+    { q: "502 Bad Gateway", a: ["Backend belum selesai menyala atau error. Tunggu 1 menit, lalu cek log backend:"], code: "docker compose -f docker-compose.prod.yml --env-file .env.prod logs backend --tail 80" },
+    { q: "Lost connection to device", a: ["Sambungan debug USB terputus (layar terkunci atau kabel tersenggol). Aplikasi tetap terpasang. Untuk lanjut mengedit kode, colok lagi dan jalankan <code>flutter run</code>."] }
+  ];
+
+  /* ================= render: pilihan ================= */
+  var optWrap = document.getElementById("options");
+  function renderModes() {
+    document.querySelectorAll(".mode").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === state.mode));
+    });
+    var list = OPTIONS[state.mode];
+    optWrap.innerHTML = list.map(function (o) {
+      var on = state.opt[state.mode] === o.id;
+      return '<button type="button" class="opt" data-opt="' + o.id + '" aria-pressed="' + on + '">' +
+        '<span class="tag ' + o.tagCls + '">' + esc(o.tag) + "</span><b>" + esc(o.name) + "</b><span>" + esc(o.desc) + "</span></button>";
+    }).join("");
+    document.getElementById("compare-block").hidden = state.mode !== "remote";
+    renderCompare();
+  }
+
+  function renderCompare() {
+    document.getElementById("compare").innerHTML = COMPARE.map(function (r) {
+      return '<tr class="' + (state.opt.remote === r.id ? "is-current" : "") + '"><td><b>' + esc(r.cara) + "</b></td><td>" + esc(r.biaya) +
+        '</td><td><span class="dot ' + r.stabil[0] + '"></span>' + esc(r.stabil[1]) + "</td><td>" + esc(r.domain) + "</td><td>" + esc(r.nyala) + "</td><td>" + esc(r.cocok) + "</td></tr>";
+    }).join("");
+  }
+
+  /* ================= render: diagram ================= */
+  function currentOpt() {
+    var id = state.opt[state.mode];
+    return OPTIONS[state.mode].filter(function (o) { return o.id === id; })[0] || OPTIONS[state.mode][0];
+  }
+
+  function renderDiagram() {
+    var o = currentOpt();
+    document.getElementById("dg-title").textContent = "Skema: " + o.title;
+    document.getElementById("dg-desc").textContent = fill(o.lead);
+    var d = o.diagram;
+    var cols = Math.max.apply(null, d.nodes.map(function (n) { return n.c; })) + 1;
+    var rows = Math.max.apply(null, d.nodes.map(function (n) { return n.r; })) + 1;
+    var W = 960, padX = 14, nodeW = 170, nodeH = 58, rowGap = 34, top = 22;
+    var colGap = (W - padX * 2 - nodeW * cols) / Math.max(cols - 1, 1);
+    var H = top * 2 + rows * nodeH + (rows - 1) * rowGap;
+    var pos = {};
+    d.nodes.forEach(function (n) {
+      pos[n.id] = { x: padX + n.c * (nodeW + colGap), y: top + n.r * (nodeH + rowGap), n: n };
+    });
+    var fillOf = { dev: "var(--node-bg)", net: "var(--node-net)", srv: "var(--node-server)" };
+    var out = ['<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(o.title) + '">',
+      '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--edge)"/></marker></defs>'];
+    // edges first
+    d.edges.forEach(function (e) {
+      var a = pos[e[0]], b = pos[e[1]];
+      var label = fill(e[2] || "");
+      var path, lx, ly;
+      if (a.n.c === b.n.c) {
+        var down = b.n.r > a.n.r;
+        var x = a.x + nodeW / 2, y1 = down ? a.y + nodeH : a.y, y2 = down ? b.y - 2 : b.y + nodeH + 2;
+        path = "M" + x + " " + y1 + " L" + x + " " + y2;
+        lx = x + 8; ly = (y1 + y2) / 2 + 4;
+        out.push('<path d="' + path + '" fill="none" stroke="var(--edge)" stroke-width="1.6" marker-end="url(#ar)"/>');
+        if (label) out.push('<text x="' + lx + '" y="' + ly + '" font-size="12.5" fill="var(--muted)" font-family="JetBrains Mono, monospace">' + esc(label) + "</text>");
+        return;
+      }
+      var ax = a.x + nodeW, ay = a.y + nodeH / 2, bx = b.x, by = b.y + nodeH / 2;
+      if (a.n.r === b.n.r) {
+        path = "M" + ax + " " + ay + " L" + (bx - 2) + " " + by;
+        lx = (ax + bx) / 2; ly = ay - 8;
+      } else {
+        var mx = ax + Math.min(28, (bx - ax) / 2);
+        path = "M" + ax + " " + ay + " L" + mx + " " + ay + " L" + mx + " " + by + " L" + (bx - 2) + " " + by;
+        lx = mx + 6; ly = (ay + by) / 2 + 4;
+      }
+      var anchor = a.n.r === b.n.r ? "middle" : "start";
+      out.push('<path d="' + path + '" fill="none" stroke="var(--edge)" stroke-width="1.6" marker-end="url(#ar)"/>');
+      if (label) out.push('<text x="' + lx + '" y="' + ly + '" text-anchor="' + anchor + '" font-size="12.5" fill="var(--muted)" font-family="JetBrains Mono, monospace">' + esc(label) + "</text>");
+    });
+    d.nodes.forEach(function (n) {
+      var p = pos[n.id];
+      var dash = n.k === "net" ? ' stroke-dasharray="5 4"' : "";
+      out.push('<rect x="' + p.x + '" y="' + p.y + '" width="' + nodeW + '" height="' + nodeH + '" rx="6" fill="' + fillOf[n.k] + '" stroke="var(--edge)" stroke-width="1.2"' + dash + "/>");
+      if (n.k === "srv") out.push('<rect x="' + p.x + '" y="' + p.y + '" width="5" height="' + nodeH + '" rx="2" fill="var(--kuning)"/>');
+      out.push('<text x="' + (p.x + 14) + '" y="' + (p.y + 25) + '" font-size="16" font-weight="600" fill="var(--ink)" font-family="Barlow, system-ui, sans-serif">' + esc(n.t) + "</text>");
+      var sub = fill(n.s), maxc = Math.floor((nodeW - 22) / 7.6);
+      var shown = sub.length > maxc ? sub.slice(0, maxc - 1) + "\u2026" : sub;
+      out.push('<text x="' + (p.x + 14) + '" y="' + (p.y + 44) + '" font-size="12.5" fill="var(--muted)" font-family="JetBrains Mono, monospace"><title>' + esc(sub) + "</title>" + esc(shown) + "</text>");
+    });
+    out.push("</svg>");
+    document.getElementById("dg").innerHTML = out.join("");
+  }
+
+  /* ================= render: langkah ================= */
+  function phaseKeys() {
+    return state.mode === "lokal"
+      ? ["lokal_setup", state.opt.lokal, "lokal_end"]
+      : ["remote_start", state.opt.remote, "remote_end"];
+  }
+
+  function codeHtml(c) {
+    return '<div class="code"><div class="bar"><span>' + esc(c.l) + '</span><button type="button" class="copy" data-copy="' + esc(c.x) + '">Salin</button></div><pre>' + fillHtml(c.x) + "</pre></div>";
+  }
+
+  function stepHtml(s, i) {
+    var done = !!state.done[s.id];
+    var h = '<li class="step' + (done ? " done" : "") + '" id="s-' + s.id + '">' +
+      '<div class="chk"><input type="checkbox" id="c-' + s.id + '" data-step="' + s.id + '"' + (done ? " checked" : "") + ' aria-label="Tandai selesai: ' + esc(s.t) + '"><span>' + (i + 1) + "</span></div>" +
+      '<div class="body"><div><label for="c-' + s.id + '"><h3>' + esc(s.t) + '</h3></label><div class="where">' + esc(s.w || "") + "</div></div>";
+    (s.p || []).forEach(function (t) { h += "<p>" + fillHtmlKeepTags(t) + "</p>"; });
+    if (s.li) h += "<ol>" + s.li.map(function (t) { return "<li>" + fillHtmlKeepTags(t) + "</li>"; }).join("") + "</ol>";
+    (s.code || []).forEach(function (c) { h += codeHtml(c); });
+    (s.p2 || []).forEach(function (t) { h += "<p>" + fillHtmlKeepTags(t) + "</p>"; });
+    (s.code2 || []).forEach(function (c) { h += codeHtml(c); });
+    (s.n || []).forEach(function (t) { h += '<div class="note">' + fillHtmlKeepTags(t) + "</div>"; });
+    if (s.nw) h += '<div class="note warn">' + fillHtmlKeepTags(s.nw) + "</div>";
+    return h + "</div></li>";
+  }
+  // teks yang sudah berisi tag HTML buatan sendiri: hanya isi token yang di-escape
+  function fillHtmlKeepTags(t) {
+    return t.replace(/\{(DIR|IP|DOMAIN|VPSIP|TUNNEL|TSIP)\}/g, function (_, k) { return esc(val(k)); });
+  }
+
+  function renderPhases() {
+    var html = "";
+    phaseKeys().forEach(function (k) {
+      var ph = PHASES[k];
+      var n = ph.steps.filter(function (s) { return state.done[s.id]; }).length;
+      html += '<section class="phase"><div class="phase-head"><h2>' + esc(ph.title) + '</h2><span class="count">' + n + " dari " + ph.steps.length + " selesai</span></div>" +
+        '<ol class="steps">' + ph.steps.map(stepHtml).join("") + "</ol></section>";
+    });
+    document.getElementById("phases").innerHTML = html;
+    updateProgress();
+  }
+
+  function updateProgress() {
+    var all = [];
+    phaseKeys().forEach(function (k) { all = all.concat(PHASES[k].steps); });
+    var n = all.filter(function (s) { return state.done[s.id]; }).length;
+    document.getElementById("pctAll").textContent = Math.round((n * 100) / all.length) + "%";
+    document.getElementById("pctLabel").textContent = n + " dari " + all.length + " langkah selesai";
+  }
+
+  /* ================= render: FAQ ================= */
+  function renderFaq() {
+    var q = document.getElementById("faq-search").value.trim().toLowerCase();
+    var list = FAQ.filter(function (f) { return !q || (f.q + " " + f.a.join(" ")).toLowerCase().indexOf(q) >= 0; });
+    var el = document.getElementById("faq");
+    if (!list.length) { el.innerHTML = '<div class="empty">Tidak ada yang cocok. Salin baris error terakhir (biasanya merah) dan kirim ke Claude.</div>'; return; }
+    el.innerHTML = list.map(function (f) {
+      return '<details class="q"' + (q ? " open" : "") + "><summary><code>" + esc(f.q) + '</code></summary><div class="a">' +
+        f.a.map(function (t) { return "<p>" + fillHtmlKeepTags(t) + "</p>"; }).join("") + (f.code ? codeHtml({ l: "Perintah", x: f.code }) : "") + "</div></details>";
+    }).join("");
+  }
+
+  /* ================= interaksi ================= */
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest("button, a[data-go]");
+    if (!t) return;
+    if (t.dataset.mode) { state.mode = t.dataset.mode; save(); renderAll(); return; }
+    if (t.dataset.opt) { state.opt[state.mode] = t.dataset.opt; save(); renderAll(); return; }
+    if (t.dataset.go) { ev.preventDefault(); state.mode = t.dataset.go; save(); renderAll(); window.scrollTo({ top: 0 }); return; }
+    if (t.classList.contains("copy")) {
+      var text = fill(t.getAttribute("data-copy"));
+      var done = function () { t.textContent = "Tersalin"; t.classList.add("ok"); setTimeout(function () { t.textContent = "Salin"; t.classList.remove("ok"); }, 1600); };
+      var fallback = function () {
+        var pre = t.closest(".code").querySelector("pre");
+        var r = document.createRange(); r.selectNodeContents(pre);
+        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+        t.textContent = "Tekan Ctrl+C";
+      };
+      try { navigator.clipboard.writeText(text).then(done, fallback); } catch (e) { fallback(); }
+      return;
+    }
+    if (t.id === "reset") { state.done = {}; save(); renderPhases(); }
+  });
+
+  document.addEventListener("change", function (ev) {
+    var id = ev.target.getAttribute && ev.target.getAttribute("data-step");
+    if (!id) return;
+    if (ev.target.checked) state.done[id] = true; else delete state.done[id];
+    save();
+    var li = document.getElementById("s-" + id);
+    if (li) li.classList.toggle("done", ev.target.checked);
+    var ph = li && li.closest(".phase");
+    if (ph) {
+      var boxes = ph.querySelectorAll("input[data-step]");
+      var n = 0; boxes.forEach(function (b) { if (b.checked) n++; });
+      ph.querySelector(".count").textContent = n + " dari " + boxes.length + " selesai";
+    }
+    updateProgress();
+  });
+
+  document.getElementById("faq-search").addEventListener("input", renderFaq);
+
+  function renderAll() { renderModes(); renderDiagram(); renderPhases(); }
+  renderAll();
+  renderFaq();
+})();
+</script>
