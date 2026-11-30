@@ -53,6 +53,8 @@ class PermitToWork(NumberedModel):
     status = models.CharField(max_length=20, choices=STATUS, default="DIAJUKAN", db_index=True)
     ditutup_pada = models.DateTimeField(null=True, blank=True)
     catatan_penutupan = models.TextField(blank=True)
+    bukti_penutupan = models.FileField("Bukti penutupan (scan PTW bertanda tangan)", upload_to="ptw/penutupan/%Y/",
+                                       max_length=255, null=True, blank=True)
 
     class Meta:
         verbose_name = "Permit to Work"

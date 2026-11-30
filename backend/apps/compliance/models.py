@@ -113,6 +113,8 @@ class ControlledDocument(BaseModel):
     dasar_hukum = models.CharField(max_length=200, blank=True)
     file = models.FileField(upload_to="dokumen-smk3/%Y/", null=True, blank=True)
     dicabut = models.BooleanField("Sudah tidak berlaku", default=False)
+    bukti_cabut = models.FileField("Bukti pencabutan (memo / berita acara)", upload_to="dokumen-smk3/cabut/%Y/",
+                                   max_length=255, null=True, blank=True)
     catatan = models.TextField(blank=True)
 
     class Meta:

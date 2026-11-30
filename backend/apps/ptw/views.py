@@ -2,7 +2,10 @@ from django.utils import timezone
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
+
+from apps.core.bukti import wajib_bukti
 
 from apps.core.permissions import ADMIN, HSE_OFFICER, PENGAWAS, can_view_all, is_hse, role_of
 from apps.notifications.services import notify, users_by_role
@@ -25,7 +28,7 @@ class PermitToWorkViewSet(viewsets.ModelViewSet):
     /api/ptw/                    GET list, POST ajukan PTW
     /api/ptw/{id}/setujui/       POST (Pengawas -> tahap 1, HSE -> tahap 2 / aktif)
     /api/ptw/{id}/tolak/         POST
-    /api/ptw/{id}/tutup/         POST pekerjaan selesai
+    /api/ptw/{id}/tutup/         POST multipart pekerjaan selesai: WAJIB file "bukti" (scan PTW bertanda tangan)
     /api/ptw/{id}/batalkan/      POST oleh pemohon
     """
 
@@ -85,13 +88,15 @@ class PermitToWorkViewSet(viewsets.ModelViewSet):
     def tolak(self, request, pk=None):
         return self._decide(request, "DITOLAK")
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser, JSONParser])
     def tutup(self, request, pk=None):
         ptw = self.get_object()
         if ptw.status != "AKTIF":
             raise ValidationError("Hanya PTW berstatus AKTIF yang bisa ditutup.")
         if not (is_hse(request.user) or ptw.pemohon_id == request.user.pk):
             raise PermissionDenied()
+        ptw.bukti_penutupan = wajib_bukti(request, "bukti", "Scan PTW bertanda tangan",
+                                          "PTW tetap AKTIF sampai bukti penutupan diunggah.")
         ptw.status = "SELESAI"
         ptw.ditutup_pada = timezone.now()
         ptw.catatan_penutupan = request.data.get("catatan", "")

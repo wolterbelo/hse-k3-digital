@@ -6,8 +6,11 @@
 // - user   : pilih karyawan dari /api/users/
 // - tags   : daftar teks dipisah koma -> dikirim sebagai array
 // - rows   : tabel isian berulang, columns = [{ key, label, type, options, width }]
-// - file   : diunggah terpisah setelah data tersimpan (multipart)
-import { Fragment, useEffect, useState } from "react";
+// - file   : diunggah terpisah setelah data tersimpan (multipart).
+//            Dengan simpanSekaligus, data + file dikirim dalam SATU permintaan (wajib bila server
+//            mensyaratkan file untuk perubahan status, mis. dokumen SMK3 dicabut / direvisi).
+//            wajibJika(form, dataLama) -> teks alasan bila file wajib diunggah untuk perubahan ini.
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -147,22 +150,46 @@ function RowsEditor({ fd, value, onChange, users, disabled }) {
 }
 
 // ---------- formulir ----------
-export function ResourceForm({ endpoint, fields, data, defaults, onDone, onCancel, canDelete, readOnly, submitLabel, url }) {
+function toFormData(body, files, f) {
+  const fdata = new FormData();
+  for (const [k, v] of Object.entries(body)) {
+    if (v === undefined) continue;
+    if (v !== null && typeof v === "object") fdata.append(k, JSON.stringify(v));
+    else fdata.append(k, v === null ? "" : String(v));
+  }
+  files.forEach((fd) => fdata.append(fd.key, f[fd.key]));
+  return fdata;
+}
+
+export function ResourceForm({ endpoint, fields, data, defaults, onDone, onCancel, canDelete, readOnly, submitLabel, url, simpanSekaligus }) {
   const users = useUsers();
   const [f, setF] = useState(() => toForm(fields, data || (typeof defaults === "function" ? defaults() : defaults) || {}));
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k) => (v) => setF((prev) => ({ ...prev, [k]: v }));
+  const formRef = useRef(null);
+  useEffect(() => { if (error) formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [error]);
 
   async function submit(e) {
     e.preventDefault();
+    const kurang = fields.find((fd) => fd.type === "file" && !f[fd.key] && fd.wajibJika?.(f, data));
+    if (kurang) {
+      setError(new Error(`${kurang.wajibJika(f, data)} Pilih file pada isian "${kurang.label}". Data belum disimpan.`));
+      return;
+    }
     setBusy(true); setError(null);
     try {
       const body = toPayload(fields, f);
-      let saved = url || data?.id
-        ? await api(url || `${endpoint}${data.id}/`, { method: "PATCH", body })
-        : await api(endpoint, { method: "POST", body });
       const files = fields.filter((fd) => fd.type === "file" && f[fd.key]);
+      const target = url || (data?.id ? `${endpoint}${data.id}/` : null);
+      if (simpanSekaligus && files.length) {
+        const saved = await api(target || endpoint, { method: target ? "PATCH" : "POST", body: toFormData(body, files, f) });
+        onDone(saved);
+        return;
+      }
+      let saved = target
+        ? await api(target, { method: "PATCH", body })
+        : await api(endpoint, { method: "POST", body });
       if (files.length) {
         const fdata = new FormData();
         files.forEach((fd) => fdata.append(fd.key, f[fd.key]));
@@ -178,18 +205,19 @@ export function ResourceForm({ endpoint, fields, data, defaults, onDone, onCance
   }
 
   return (
-    <form className="panel panel-pad form-panel" onSubmit={submit}>
+    <form ref={formRef} className="panel panel-pad form-panel" onSubmit={submit}>
       <ErrorBox error={error} />
       <div className="form-grid">
         {fields.map((fd) => {
           if (fd.showIf && !fd.showIf(f)) return null;
           if (fd.type === "note") return <p key={fd.label} className="muted small form-note">{fd.label}</p>;
           const wide = fd.full || ["textarea", "rows"].includes(fd.type);
+          const alasanWajib = fd.type === "file" && !readOnly ? fd.wajibJika?.(f, data) : null;
           const cur = fd.type === "file" && data?.[fd.key]
             ? <a href={data[fd.key]} target="_blank" rel="noreferrer">Lihat file saat ini</a> : null;
           return (
             <div key={fd.key} className={wide ? "span-2" : ""}>
-              <Field label={`${fd.label}${fd.required ? " *" : ""}`} hint={fd.hint}>
+              <Field label={`${fd.label}${fd.required || alasanWajib ? " *" : ""}`} hint={alasanWajib || fd.hint}>
                 {fd.type === "rows"
                   ? <RowsEditor fd={fd} value={f[fd.key]} onChange={set(fd.key)} users={users} disabled={readOnly} />
                   : <Input fd={fd} value={f[fd.key]} onChange={set(fd.key)} users={users} disabled={readOnly || fd.readOnly} />}
@@ -212,7 +240,7 @@ export function ResourceForm({ endpoint, fields, data, defaults, onDone, onCance
 export default function ResourcePage({
   title, desc, endpoint, columns, fields, defaults, newLabel = "Tambah", filters = [], params = {},
   canWrite, rowActions, printDoc, top, searchable = true, emptyText = "Belum ada data.", ordering,
-  headExtra, readOnlyView = true, canEditRow,
+  headExtra, readOnlyView = true, canEditRow, simpanSekaligus,
 }) {
   const { isHSE } = useAuth();
   const writable = canWrite ?? isHSE;
@@ -258,7 +286,7 @@ export default function ResourcePage({
       {editing && (
         <ResourceForm key={editing === "new" ? "new" : editing.id} endpoint={endpoint} fields={fields}
           data={editing === "new" ? null : editing} defaults={defaults}
-          canDelete={editing === "new" ? writable : rowWritable(editing)} readOnly={viewOnly}
+          canDelete={editing === "new" ? writable : rowWritable(editing)} readOnly={viewOnly} simpanSekaligus={simpanSekaligus}
           onCancel={() => setEditing(null)} onDone={() => { setEditing(null); reload(); }} />
       )}
 

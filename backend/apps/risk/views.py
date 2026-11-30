@@ -1,9 +1,11 @@
 from django.utils import timezone
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.core.bukti import wajib_bukti
 from apps.core.permissions import ADMIN, HSE_OFFICER, is_hse, role_of
 from apps.core.viewsets import HSEManagedViewSet
 from apps.notifications.services import notify, users_by_role
@@ -24,13 +26,19 @@ def notify_jsa_baru(jsa):
 
 
 class _ApproveMixin:
-    """POST {id}/setujui/ - hanya HSE Officer / Admin. Mengubah isi setelah disetujui = kembali DRAFT."""
+    """
+    POST {id}/setujui/ (multipart) - hanya HSE Officer / Admin, WAJIB file "bukti" = scan lembar
+    yang sudah ditandatangani. Mengubah isi setelah disetujui = kembali DRAFT (scan lama dilepas,
+    karena tidak lagi sesuai isi; setujui ulang dengan scan baru).
+    """
 
-    @action(detail=True, methods=["post"])
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser, FormParser, JSONParser])
     def setujui(self, request, pk=None):
         if role_of(request.user) not in (HSE_OFFICER, ADMIN):
             raise PermissionDenied("Hanya HSE Officer yang dapat menyetujui.")
         obj = self.get_object()
+        obj.bukti_persetujuan = wajib_bukti(request, "bukti", "Scan lembar bertanda tangan",
+                                            "Status tetap DRAFT sampai scan yang ditandatangani diunggah.")
         obj.status = "DISETUJUI"
         obj.disetujui_oleh = request.user
         obj.disetujui_pada = timezone.now()
@@ -38,7 +46,7 @@ class _ApproveMixin:
         return Response(self.get_serializer(obj).data)
 
     def perform_update(self, serializer):
-        serializer.save(status="DRAFT", disetujui_oleh=None, disetujui_pada=None)
+        serializer.save(status="DRAFT", disetujui_oleh=None, disetujui_pada=None, bukti_persetujuan=None)
 
 
 class HiradcViewSet(_ApproveMixin, HSEManagedViewSet):

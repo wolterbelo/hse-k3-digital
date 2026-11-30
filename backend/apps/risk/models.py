@@ -54,6 +54,8 @@ class Hiradc(NumberedModel):
     disetujui_oleh = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
                                        blank=True, related_name="+")
     disetujui_pada = models.DateTimeField(null=True, blank=True)
+    bukti_persetujuan = models.FileField("Scan lembar bertanda tangan", upload_to="risiko/persetujuan/%Y/",
+                                         max_length=255, null=True, blank=True)
 
     class Meta:
         verbose_name = "HIRADC"
@@ -102,6 +104,8 @@ class Jsa(NumberedModel):
     disetujui_oleh = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
                                        blank=True, related_name="+")
     disetujui_pada = models.DateTimeField(null=True, blank=True)
+    bukti_persetujuan = models.FileField("Scan lembar bertanda tangan", upload_to="risiko/persetujuan/%Y/",
+                                         max_length=255, null=True, blank=True)
 
     class Meta:
         verbose_name = "JSA"

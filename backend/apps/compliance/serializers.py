@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from apps.core.bukti import cek_file_bukti
+
 from .models import CompanyProfile, ControlledDocument, DocumentRevision, P2K3Meeting
 
 
@@ -55,7 +57,43 @@ class ControlledDocumentSerializer(serializers.ModelSerializer):
         model = ControlledDocument
         fields = ("id", "kode", "judul", "jenis", "jenis_display", "elemen", "elemen_display", "revisi",
                   "tanggal_berlaku", "tanggal_tinjau", "pemilik", "distribusi", "dasar_hukum", "file", "dicabut",
-                  "status", "catatan", "riwayat", "ringkasan_perubahan", "created_at", "updated_at")
+                  "bukti_cabut", "status", "catatan", "riwayat", "ringkasan_perubahan", "created_at", "updated_at")
+
+    def validate_file(self, f):
+        return cek_file_bukti(f, "file", "File dokumen") if f else f
+
+    def validate_bukti_cabut(self, f):
+        return cek_file_bukti(f, "bukti_cabut", "Bukti pencabutan") if f else f
+
+    def _wajib_file_baru(self, attrs):
+        """
+        Perubahan status dokumen hanya sah bila file pendukungnya diunggah DALAM permintaan yang sama:
+        - dicabut / tidak berlaku          -> bukti_cabut (memo / berita acara pencabutan)
+        - revisi naik, perpanjangan (tanggal berlaku / tinjau berubah), diberlakukan kembali -> file dokumen baru
+        Tanpa file, permintaan ditolak dan status dokumen tidak berubah.
+        """
+        inst = self.instance
+        if inst is None:
+            return
+        akan_dicabut = attrs.get("dicabut", inst.dicabut)
+        if akan_dicabut and not inst.dicabut and not attrs.get("bukti_cabut"):
+            raise serializers.ValidationError({"bukti_cabut": (
+                "Unggah bukti pencabutan (scan memo / berita acara) terlebih dahulu. "
+                "Dokumen tetap berstatus berlaku sampai bukti diunggah.")})
+        if attrs.get("file"):
+            return
+        alasan = None
+        if inst.dicabut and not akan_dicabut:
+            alasan = "Memberlakukan kembali dokumen"
+        elif attrs.get("revisi", inst.revisi) > inst.revisi:
+            alasan = "Naik revisi"
+        elif not akan_dicabut and any(k in attrs and attrs[k] != getattr(inst, k)
+                                      for k in ("tanggal_berlaku", "tanggal_tinjau")):
+            alasan = "Perpanjangan / perubahan masa berlaku"
+        if alasan:
+            raise serializers.ValidationError({"file": (
+                f"{alasan} wajib disertai file dokumen baru (scan / PDF). "
+                "Status dokumen tidak diubah sampai file diunggah.")})
 
     def validate(self, attrs):
         inst = self.instance
@@ -65,6 +103,7 @@ class ControlledDocumentSerializer(serializers.ModelSerializer):
             if attrs["revisi"] > inst.revisi and not (attrs.get("ringkasan_perubahan") or "").strip():
                 raise serializers.ValidationError(
                     {"ringkasan_perubahan": "Isi ringkasan perubahan untuk revisi baru (apa yang diubah dan alasannya)."})
+        self._wajib_file_baru(attrs)
         return attrs
 
     def create(self, validated):
@@ -73,4 +112,6 @@ class ControlledDocumentSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated):
         self._ringkasan = validated.pop("ringkasan_perubahan", "")
+        if instance.dicabut and validated.get("dicabut") is False:
+            validated["bukti_cabut"] = None  # bukti lama tetap tersimpan di riwayat (catatan CABUT)
         return super().update(instance, validated)

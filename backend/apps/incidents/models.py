@@ -53,6 +53,8 @@ class Incident(NumberedModel):
     diverifikasi_pada = models.DateTimeField(null=True, blank=True)
     catatan_verifikasi = models.TextField(blank=True)
     akar_masalah = models.TextField("Akar masalah (root cause)", blank=True)
+    bukti_penutupan = models.FileField("Bukti penutupan (laporan investigasi / berita acara)",
+                                       upload_to="insiden/penutupan/%Y/", max_length=255, null=True, blank=True)
 
     class Meta:
         verbose_name = "Insiden / Laporan Bahaya"

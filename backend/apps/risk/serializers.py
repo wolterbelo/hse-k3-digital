@@ -15,8 +15,8 @@ class HiradcSerializer(serializers.ModelSerializer):
         model = Hiradc
         fields = ("id", "nomor", "judul", "departemen", "area", "tanggal", "tanggal_tinjau", "revisi", "items",
                   "ringkasan", "status", "status_display", "dibuat_oleh", "dibuat_oleh_nama", "disetujui_oleh",
-                  "disetujui_oleh_nama", "disetujui_pada", "created_at", "updated_at")
-        read_only_fields = ("nomor", "status", "dibuat_oleh", "disetujui_oleh", "disetujui_pada")
+                  "disetujui_oleh_nama", "disetujui_pada", "bukti_persetujuan", "created_at", "updated_at")
+        read_only_fields = ("nomor", "status", "dibuat_oleh", "disetujui_oleh", "disetujui_pada", "bukti_persetujuan")
 
     def validate_items(self, items):
         if not isinstance(items, list):
@@ -61,8 +61,8 @@ class JsaSerializer(serializers.ModelSerializer):
         model = Jsa
         fields = ("id", "nomor", "pekerjaan", "lokasi", "departemen", "tanggal", "ptw", "ptw_nomor", "apd",
                   "peralatan", "langkah", "status", "status_display", "dibuat_oleh", "dibuat_oleh_nama",
-                  "disetujui_oleh", "disetujui_oleh_nama", "disetujui_pada", "bisa_ubah", "created_at", "updated_at")
-        read_only_fields = ("nomor", "status", "dibuat_oleh", "disetujui_oleh", "disetujui_pada")
+                  "disetujui_oleh", "disetujui_oleh_nama", "disetujui_pada", "bukti_persetujuan", "bisa_ubah", "created_at", "updated_at")
+        read_only_fields = ("nomor", "status", "dibuat_oleh", "disetujui_oleh", "disetujui_pada", "bukti_persetujuan")
 
     def validate_langkah(self, rows):
         if not rows:

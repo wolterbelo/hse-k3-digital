@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { BuktiDialog, LinkBukti } from "../components/Bukti";
 import { Badge, ErrorBox, Field } from "../components/ui";
 import { JENIS_PTW, STATUS_PTW, fmtDateTime } from "../labels";
 
@@ -14,6 +15,7 @@ export default function PTW() {
   const [rows, setRows] = useState([]);
   const [sel, setSel] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [menutup, setMenutup] = useState(false);
   const [error, setError] = useState(null);
 
   const load = () => {
@@ -82,6 +84,7 @@ export default function PTW() {
               <div><span className="num">{sel.nomor}</span><h2>{sel.judul}</h2></div>
               <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
                 <Link className="btn btn-sm" to={`/cetak/ptw/${sel.id}`} target="_blank">Cetak izin</Link>
+                <Link className="btn btn-sm" to={`/cetak/loto/${sel.id}`} target="_blank" title="Formulir Lock Out - Tag Out untuk pekerjaan ini">Cetak LOTO</Link>
                 <button className="btn btn-ghost btn-sm" onClick={() => setSel(null)} aria-label="Tutup detail">Tutup</button>
               </div>
             </div>
@@ -107,10 +110,30 @@ export default function PTW() {
                 <button className="btn btn-danger" onClick={() => { const c = prompt("Alasan penolakan"); if (c !== null) act("tolak", c); }}>Tolak</button>
               </>}
               {sel.status === "AKTIF" && (
-                <button className="btn" onClick={() => act("tutup", prompt("Catatan penutupan (area sudah aman?)") || "")}>Tutup izin, pekerjaan selesai</button>
+                <button className="btn" onClick={() => setMenutup(true)}>Tutup izin, pekerjaan selesai</button>
               )}
               <Badge value={sel.status} label={STATUS_PTW[sel.status]} />
             </div>
+            {sel.status === "SELESAI" && (
+              <div className="bukti-ringkas">
+                <b>Penutupan</b> {fmtDateTime(sel.ditutup_pada)}{sel.catatan_penutupan && ` - ${sel.catatan_penutupan}`}
+                <div><LinkBukti url={sel.bukti_penutupan} label="Lihat scan PTW bertanda tangan" kosong="Ditutup sebelum aturan bukti berlaku (tanpa scan)" /></div>
+              </div>
+            )}
+            {menutup && (
+              <BuktiDialog
+                judul={`Tutup ${sel.nomor}`}
+                penjelasan="Unggah scan / foto lembar PTW (dan LOTO bila ada) yang sudah ditandatangani penutupannya: area aman, peralatan kembali normal."
+                labelFile="Scan PTW bertanda tangan"
+                catatan={{ label: "Catatan penutupan", placeholder: "Area sudah aman, gembok LOTO sudah dilepas..." }}
+                tombol="Unggah & tutup izin"
+                onBatal={() => setMenutup(false)}
+                onKirim={async (fd) => {
+                  const p = await api(`/ptw/${sel.id}/tutup/`, { method: "POST", body: fd });
+                  setMenutup(false); setSel(p); load();
+                }}
+              />
+            )}
           </section>
         )}
       </div>

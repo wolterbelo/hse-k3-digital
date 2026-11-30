@@ -42,12 +42,15 @@ class HiradcTest(BaseAPITest):
 
         # pengawas tidak boleh menyetujui, HSE boleh
         self.assertEqual(self.client_for(self.pengawas).post(f"/api/hiradc/{hid}/setujui/").status_code, 403)
-        r = self.client_for(self.hse).post(f"/api/hiradc/{hid}/setujui/")
+        self.assertEqual(self.client_for(self.hse).post(f"/api/hiradc/{hid}/setujui/").status_code, 400)
+        r = self.client_for(self.hse).post(f"/api/hiradc/{hid}/setujui/", {"bukti": self.bukti()}, format="multipart")
         self.assertEqual(r.data["status"], "DISETUJUI")
+        self.assertTrue(r.data["bukti_persetujuan"])
 
         # diubah setelah disetujui -> kembali draft
         r = self.client_for(self.hse).patch(f"/api/hiradc/{hid}/", {"judul": "HIRADC CNC rev 1"}, format="json")
         self.assertEqual(r.data["status"], "DRAFT")
+        self.assertIsNone(r.data["bukti_persetujuan"])  # scan lama tidak berlaku untuk isi baru
 
     def test_validation_and_worker_cannot_write(self):
         p = self.payload()
@@ -100,7 +103,9 @@ class JsaAksesTest(BaseAPITest):
         url = f"/api/jsa/{r.data['id']}/"
         self.assertEqual(self.client_for(self.pekerja).post(url + "setujui/").status_code, 403)
         self.assertEqual(self.client_for(self.pengawas).post(url + "setujui/").status_code, 403)
-        self.assertEqual(self.client_for(self.hse).post(url + "setujui/").data["status"], "DISETUJUI")
+        self.assertEqual(self.client_for(self.hse).post(url + "setujui/").status_code, 400)
+        self.assertEqual(self.client_for(self.hse).post(url + "setujui/", {"bukti": self.bukti()},
+                                                        format="multipart").data["status"], "DISETUJUI")
         pembuat = self.client_for(self.pekerja)
         self.assertFalse(pembuat.get(url).data["bisa_ubah"])
         self.assertEqual(pembuat.patch(url, {"lokasi": "Y"}, format="json").status_code, 403)
@@ -138,7 +143,7 @@ class JsaSyncTest(BaseAPITest):
         disetujui = self.item(pekerjaan="Sudah disetujui")
         self.client_for(self.pekerja).post("/api/sync/push/", {"jsa": [milik_saya]}, format="json")
         self.client_for(self.pekerja2).post("/api/sync/push/", {"jsa": [draf_orang_lain, disetujui]}, format="json")
-        self.client_for(self.hse).post(f"/api/jsa/{disetujui['id']}/setujui/")
+        self.client_for(self.hse).post(f"/api/jsa/{disetujui['id']}/setujui/", {"bukti": self.bukti()}, format="multipart")
         ids = {j["id"] for j in self.client_for(self.pekerja).get("/api/sync/pull/").data["jsa"]}
         self.assertEqual(ids, {milik_saya["id"], disetujui["id"]})
         semua = {j["id"] for j in self.client_for(self.manajer).get("/api/sync/pull/").data["jsa"]}
@@ -404,16 +409,21 @@ class RiwayatDokumenTest(BaseAPITest):
 
     def test_renewal_with_file_keeps_old_certificate(self):
         self.c.patch(self.url, {"file": self.berkas(b"lama")}, format="multipart")
-        # perpanjangan: data dulu, lalu file baru (seperti form web)
-        r = self.c.patch(self.url, {"revisi": 1, "tanggal_berlaku": "2026-11-20", "tanggal_tinjau": "2027-11-20",
-                                    "ringkasan_perubahan": "Perpanjangan riksa uji oleh PJK3"}, format="json")
+        data = {"revisi": 1, "tanggal_berlaku": "2026-11-20", "tanggal_tinjau": "2027-11-20",
+                "ringkasan_perubahan": "Perpanjangan riksa uji oleh PJK3"}
+        # perpanjangan tanpa sertifikat baru -> ditolak, dokumen tidak berubah
+        r = self.c.patch(self.url, data, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("file", r.data)
+        self.assertEqual(self.c.get(self.url).data["revisi"], 0)
+        # data + sertifikat baru dalam satu permintaan
+        r = self.c.patch(self.url, {**data, "file": self.berkas(b"baru")}, format="multipart")
         self.assertEqual(r.status_code, 200, r.data)
-        self.c.patch(self.url, {"file": self.berkas(b"baru")}, format="multipart")
         riw = self.c.get(self.url).data["riwayat"]
-        # unggahan file pertama digabung ke catatan TERBIT (form web: simpan data lalu unggah file)
+        # unggahan file pertama digabung ke catatan TERBIT
         self.assertEqual([x["jenis"] for x in riw], ["REVISI", "TERBIT"])
         self.assertIn("Perpanjangan riksa uji", riw[0]["ringkasan"])
-        self.assertIn("file diunggah", riw[0]["ringkasan"])
+        self.assertIn("file diganti", riw[0]["ringkasan"])
         self.assertTrue(riw[0]["file"] and riw[1]["file"])
         self.assertNotEqual(riw[0]["file"], riw[1]["file"])  # sertifikat lama tetap ada di riwayat
 
@@ -421,15 +431,58 @@ class RiwayatDokumenTest(BaseAPITest):
         r = self.c.patch(self.url, {"revisi": 1}, format="json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("ringkasan_perubahan", r.data)
-        self.c.patch(self.url, {"revisi": 2, "ringkasan_perubahan": "Update"}, format="json")
+        self.c.patch(self.url, {"revisi": 2, "ringkasan_perubahan": "Update", "file": self.berkas(b"r2")}, format="multipart")
+        self.assertEqual(self.c.get(self.url).data["revisi"], 2)
         self.assertEqual(self.c.patch(self.url, {"revisi": 1, "ringkasan_perubahan": "x"}, format="json").status_code, 400)
 
     def test_withdraw_and_extend_types(self):
-        self.c.patch(self.url, {"tanggal_tinjau": "2027-01-31"}, format="json")
-        self.c.patch(self.url, {"dicabut": True, "ringkasan_perubahan": "Forklift dijual"}, format="json")
+        self.assertEqual(self.c.patch(self.url, {"tanggal_tinjau": "2027-01-31"}, format="json").status_code, 400)
+        self.c.patch(self.url, {"tanggal_tinjau": "2027-01-31", "file": self.berkas(b"x")}, format="multipart")
+        # dicabut tanpa bukti -> ditolak, tetap berlaku
+        r = self.c.patch(self.url, {"dicabut": True, "ringkasan_perubahan": "Forklift dijual"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("bukti_cabut", r.data)
+        self.assertFalse(self.c.get(self.url).data["dicabut"])
+        r = self.c.patch(self.url, {"dicabut": True, "ringkasan_perubahan": "Forklift dijual",
+                                    "bukti_cabut": self.berkas(b"berita acara")}, format="multipart")
+        self.assertEqual(r.status_code, 200, r.data)
         self.c.patch(self.url, {"catatan": "tidak dicatat"}, format="json")
-        jenis = [x["jenis"] for x in self.c.get(self.url).data["riwayat"]]
-        self.assertEqual(jenis, ["CABUT", "PERPANJANGAN", "TERBIT"])
+        d = self.c.get(self.url).data
+        self.assertEqual([x["jenis"] for x in d["riwayat"]], ["CABUT", "PERPANJANGAN", "TERBIT"])
+        self.assertIn("cabut", d["riwayat"][0]["file"])  # catatan CABUT menyimpan bukti pencabutan
+        # diberlakukan kembali wajib file dokumen baru; bukti cabut lama tetap di riwayat
+        self.assertEqual(self.c.patch(self.url, {"dicabut": False}, format="json").status_code, 400)
+        r = self.c.patch(self.url, {"dicabut": False, "file": self.berkas(b"baru")}, format="multipart")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertIsNone(r.data["bukti_cabut"])
+        self.assertEqual(r.data["riwayat"][0]["jenis"], "AKTIF")
 
     def test_non_hse_cannot_change(self):
         self.assertEqual(self.client_for(self.pekerja).patch(self.url, {"judul": "x"}, format="json").status_code, 403)
+
+
+class KosongkanDataTest(BaseAPITest):
+    """python manage.py kosongkan_data: hapus semua data K3, akun & profil perusahaan tetap."""
+
+    def test_wipes_data_keeps_accounts_and_master(self):
+        import tempfile
+        from django.test import override_settings
+        from apps.accounts.models import User
+        from apps.compliance.models import CompanyProfile
+        from apps.incidents.models import Incident
+        from apps.inspections.models import ChecklistTemplate
+
+        self.client_for(self.pekerja).post("/api/incidents/", self.incident_payload(), format="json")
+        self.assertEqual(Incident.objects.count(), 1)
+        ChecklistTemplate.objects.all().delete()
+        akun = User.objects.count()
+        with override_settings(BASE_DIR=tempfile.mkdtemp() + "/backend"):
+            call_command("kosongkan_data", "--ya", "--tanpa-cadangan", stdout=StringIO())
+        self.assertEqual(Incident.objects.count(), 0)
+        self.assertEqual(Notification.objects.count(), 0)
+        self.assertEqual(User.objects.count(), akun)
+        self.assertEqual(CompanyProfile.objects.count(), 1)
+        self.assertTrue(ChecklistTemplate.objects.exists())  # template bawaan dikembalikan
+        # nomor mulai lagi dari 0001
+        r = self.client_for(self.pekerja).post("/api/incidents/", self.incident_payload(), format="json")
+        self.assertTrue(r.data["nomor"].endswith("-0001"), r.data["nomor"])

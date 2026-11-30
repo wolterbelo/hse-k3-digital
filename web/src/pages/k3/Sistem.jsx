@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../api";
 import { useAuth } from "../../auth";
 import ResourcePage, { addDays, nowLocal, today } from "../../components/Resource";
+import { BUKTI_ACCEPT, LinkBukti } from "../../components/Bukti";
 import { Badge } from "../../components/ui";
 import { ELEMEN_SMK3, JENIS_DOK, STATUS_DOK_SMK3, UNSUR_P2K3, fmtDate, fmtDateTime } from "../../labels";
 
@@ -87,12 +88,23 @@ function Kesiapan({ tick }) {
   );
 }
 
+// Perubahan status dokumen yang wajib disertai file dokumen baru (sama dengan aturan di server).
+function fileDokumenWajib(f, d) {
+  if (!d) return null;
+  if (d.dicabut && !f.dicabut) return "Memberlakukan kembali dokumen wajib disertai file dokumen baru.";
+  if (Number(f.revisi || 0) > Number(d.revisi || 0)) return "Naik revisi wajib disertai file dokumen revisi.";
+  const beda = (a, b) => (a || "") !== (b || "");
+  if (!f.dicabut && (beda(f.tanggal_berlaku, d.tanggal_berlaku) || beda(f.tanggal_tinjau, d.tanggal_tinjau)))
+    return "Perpanjangan / perubahan masa berlaku wajib disertai sertifikat / dokumen baru.";
+  return null;
+}
+
 export function DokumenSmk3() {
   return (
     <ResourcePage
       title="Daftar induk dokumen SMK3"
       desc="Kebijakan, prosedur, instruksi kerja, izin, dan hasil riksa uji dengan nomor revisi dan tanggal tinjau. Setiap revisi atau perpanjangan tercatat di riwayat beserta file versi lamanya. Pengingat dikirim sebelum tanggal tinjau."
-      endpoint="/dokumen-smk3/" printDoc="riwayat-dokumen" newLabel="Tambah dokumen" ordering="elemen"
+      endpoint="/dokumen-smk3/" printDoc="riwayat-dokumen" newLabel="Tambah dokumen" ordering="elemen" simpanSekaligus
       headExtra={<Link className="btn" to="/cetak/daftar-induk/berlaku" target="_blank">Cetak daftar induk</Link>}
       top={(_, tick) => <Kesiapan tick={tick} />}
       filters={[{ key: "elemen", label: "Elemen", options: ELEMEN_SMK3 }, { key: "jenis", label: "Jenis", options: JENIS_DOK }]}
@@ -103,7 +115,10 @@ export function DokumenSmk3() {
         { label: "Elemen", render: (r) => <span className="small">{ELEMEN_SMK3[r.elemen]}</span> },
         { label: "Rev.", render: (r) => <>{r.revisi}<div className="muted small">{(r.riwayat || []).length} catatan</div></> },
         { label: "Tinjau", render: (r) => fmtDate(r.tanggal_tinjau) },
-        { label: "Status", render: (r) => <Badge value={r.status} label={STATUS_DOK_SMK3[r.status]} /> },
+        { label: "Status", render: (r) => <>
+          <Badge value={r.status} label={STATUS_DOK_SMK3[r.status]} />
+          {r.dicabut && <div className="small"><LinkBukti url={r.bukti_cabut} label="Bukti cabut" kosong="Tanpa bukti (data lama)" /></div>}
+        </> },
         { label: "File", render: (r) => (r.file ? <a href={r.file} target="_blank" rel="noreferrer">Buka</a> : "-") },
       ]}
       fields={[
@@ -118,9 +133,12 @@ export function DokumenSmk3() {
         { key: "distribusi", label: "Distribusi / lokasi salinan", placeholder: "Asli: HSE; salinan: Produksi, Gudang" },
         { key: "dasar_hukum", label: "Dasar hukum" },
         { key: "dicabut", label: "Sudah tidak berlaku", type: "bool" },
+        { key: "bukti_cabut", label: "Bukti pencabutan (memo / berita acara)", type: "file", accept: BUKTI_ACCEPT,
+          showIf: (f) => f.dicabut,
+          wajibJika: (f, d) => (d && f.dicabut && !d.dicabut ? "Dokumen baru berstatus tidak berlaku setelah bukti pencabutan diunggah." : null) },
         { key: "catatan", label: "Catatan", type: "textarea", rows: 2 },
-        { key: "file", label: "File dokumen", type: "file" },
-        { type: "note", label: "Saat merevisi atau memperpanjang: naikkan Revisi, ubah tanggal, unggah file baru, dan isi ringkasan di bawah. File versi lama tetap tersimpan di riwayat (tombol Cetak pada baris dokumen)." },
+        { key: "file", label: "File dokumen", type: "file", accept: BUKTI_ACCEPT, wajibJika: fileDokumenWajib },
+        { type: "note", label: "Saat merevisi, memperpanjang, mencabut, atau memberlakukan kembali: file / scan pendukung WAJIB diunggah bersamaan, kalau tidak, perubahan ditolak dan status dokumen tetap. File versi lama tetap tersimpan di riwayat (tombol Cetak pada baris dokumen)." },
         { key: "ringkasan_perubahan", label: "Ringkasan perubahan / alasan", type: "textarea", rows: 2, placeholder: "mis. Perpanjangan riksa uji forklift 2026 oleh PJK3 PT ABC; atau: revisi langkah 4 karena mesin baru" },
       ]}
     />

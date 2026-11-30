@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/local_db.dart';
 import '../services/sync_service.dart';
+import '../widgets/bukti_sheet.dart';
 import '../widgets/common.dart';
 
 /// Tindakan perbaikan yang ditugaskan ke saya. Data dibaca dari cache (bisa offline),
@@ -38,25 +39,25 @@ class _CapaScreenState extends State<CapaScreen> {
   }
 
   Future<void> _aksi(Map<String, dynamic> c, String aksi) async {
-    String catatan = '';
+    BuktiDipilih? bukti;
     if (aksi == 'selesai') {
-      final ctrl = TextEditingController();
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Apa yang sudah dikerjakan?'),
-          content: TextField(controller: ctrl, maxLines: 3),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Lapor selesai')),
-          ],
-        ),
+      // lapor selesai WAJIB foto bukti; tanpa foto status tidak berubah
+      bukti = await mintaBukti(
+        context,
+        judul: 'Lapor selesai ${c['nomor'] ?? ''}',
+        penjelasan: 'Foto kondisi sesudah perbaikan, atau foto dokumen bukti (nota, berita acara, daftar hadir).',
+        labelCatatan: 'Apa yang sudah dikerjakan',
+        catatanWajib: true,
+        tombol: 'Unggah & lapor selesai',
       );
-      if (ok != true) return;
-      catatan = ctrl.text;
+      if (bukti == null) return;
     }
     try {
-      await ApiService.instance.post('/capa/${c['id']}/$aksi/', {'catatan': catatan});
+      if (bukti != null) {
+        await ApiService.instance.postBukti('/capa/${c['id']}/selesai/', bukti.path, fields: {'catatan': bukti.catatan});
+      } else {
+        await ApiService.instance.post('/capa/${c['id']}/$aksi/', {'catatan': ''});
+      }
       await SyncService.instance.syncNow();
       if (mounted) showMsg(context, aksi == 'mulai' ? 'Ditandai sedang dikerjakan' : 'Dilaporkan selesai, menunggu verifikasi HSE');
     } on ApiException catch (e) {

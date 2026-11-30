@@ -7,6 +7,7 @@ import '../config.dart';
 import '../services/api_service.dart';
 import '../services/local_db.dart';
 import '../services/sync_service.dart';
+import '../widgets/bukti_sheet.dart';
 import '../widgets/common.dart';
 
 /// JSA (Job Safety Analysis) di HP.
@@ -305,11 +306,21 @@ class _JsaDetailScreenState extends State<JsaDetailScreen> {
             style: FilledButton.styleFrom(backgroundColor: const Color(Warna.hijau), minimumSize: const Size(0, 48)),
             onPressed: _sibuk
                 ? null
-                : () => _aksi(() async {
-                      await ApiService.instance.post('/jsa/${j['id']}/setujui/', {});
-                    }, 'JSA disetujui'),
+                : () async {
+                    // menyetujui WAJIB foto / scan lembar JSA yang sudah ditandatangani
+                    final bukti = await mintaBukti(
+                      context,
+                      judul: 'Setujui ${j['nomor'] ?? 'JSA'}',
+                      penjelasan: 'Cetak JSA dari web, tandatangani bagian persetujuan, lalu foto / scan lembarnya.',
+                      tombol: 'Unggah & setujui',
+                    );
+                    if (bukti == null) return;
+                    await _aksi(() async {
+                      await ApiService.instance.postBukti('/jsa/${j['id']}/setujui/', bukti.path);
+                    }, 'JSA disetujui, scan tersimpan');
+                  },
             icon: const Icon(Icons.verified_outlined),
-            label: const Text('Setujui JSA'),
+            label: const Text('Setujui JSA (unggah scan)'),
           ),
         if (j['status'] == 'DRAFT' && !_bisaSetujui)
           const Text('Menunggu diperiksa dan disetujui HSE Officer.', style: TextStyle(color: Colors.black54)),

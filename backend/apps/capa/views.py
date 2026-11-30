@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
+from apps.core.bukti import wajib_bukti
 from apps.core.permissions import HSE_OFFICER, IsHSE, can_view_all, is_hse
 from apps.notifications.services import notify, users_by_role
 
@@ -17,7 +18,7 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
     """
     /api/capa/                       GET list (?terlambat=1), POST buat (HSE)
     /api/capa/{id}/mulai/            POST PIC mulai mengerjakan
-    /api/capa/{id}/selesai/          POST PIC lapor selesai (+ file bukti)
+    /api/capa/{id}/selesai/          POST multipart PIC lapor selesai: WAJIB file "bukti"
     /api/capa/{id}/verifikasi/       POST HSE verifikasi {"diterima": true/false}
     """
 
@@ -66,11 +67,11 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
         self._check_pic(capa)
         if capa.status not in ("TERBUKA", "PROSES"):
             raise ValidationError("CAPA tidak dalam status yang bisa diselesaikan.")
+        capa.bukti = wajib_bukti(request, "bukti", "Bukti penyelesaian",
+                                 "CAPA tetap terbuka sampai foto / dokumen bukti tindakan diunggah.")
         capa.status = "SELESAI"
         capa.selesai_pada = timezone.now()
         capa.catatan_penyelesaian = request.data.get("catatan", "")
-        if "bukti" in request.FILES:
-            capa.bukti = request.FILES["bukti"]
         capa.save()
         notify(users_by_role(HSE_OFFICER), judul=f"CAPA {capa.nomor} menunggu verifikasi",
                pesan=f"{capa.judul} - diselesaikan oleh {capa.pic.nama}", terkait=capa)
@@ -82,6 +83,8 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
         if capa.status != "SELESAI":
             raise ValidationError("Hanya CAPA berstatus SELESAI yang bisa diverifikasi.")
         diterima = str(request.data.get("diterima", "true")).lower() in ("1", "true", "ya")
+        if diterima and not capa.bukti:
+            raise ValidationError("CAPA belum memiliki bukti penyelesaian, tidak bisa ditutup. Kembalikan ke PIC.")
         capa.status = "TERVERIFIKASI" if diterima else "PROSES"
         capa.diverifikasi_oleh = request.user
         capa.diverifikasi_pada = timezone.now()

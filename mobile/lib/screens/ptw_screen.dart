@@ -8,6 +8,7 @@ import '../services/api_service.dart';
 import '../services/local_db.dart';
 import '../services/location_service.dart';
 import '../services/sync_service.dart';
+import '../widgets/bukti_sheet.dart';
 import '../widgets/common.dart';
 
 /// Daftar PTW milik saya (atau semua untuk pengawas/HSE) + tombol ajukan.
@@ -52,6 +53,30 @@ class _PtwScreenState extends State<PtwScreen> {
     } on ApiException catch (e) {
       if (mounted) showMsg(context, e.message, error: true);
     }
+  }
+
+  /// Menutup PTW (pekerjaan selesai) WAJIB foto / scan PTW yang sudah ditandatangani.
+  Future<void> _tutup(Map<String, dynamic> p) async {
+    final bukti = await mintaBukti(
+      context,
+      judul: 'Tutup ${p['nomor'] ?? 'PTW'}',
+      penjelasan: 'Foto / scan lembar PTW (dan LOTO bila ada) yang sudah ditandatangani penutupannya: area aman, peralatan kembali normal.',
+      labelCatatan: 'Catatan penutupan',
+      tombol: 'Unggah & tutup izin',
+    );
+    if (bukti == null) return;
+    try {
+      await ApiService.instance.postBukti('/ptw/${p['id']}/tutup/', bukti.path, fields: {'catatan': bukti.catatan});
+      await SyncService.instance.syncNow();
+      if (mounted) showMsg(context, 'PTW ditutup, scan tersimpan sebagai bukti');
+    } on ApiException catch (e) {
+      if (mounted) showMsg(context, e.status == 0 ? 'Butuh sinyal untuk menutup PTW.' : e.message, error: true);
+    }
+  }
+
+  bool _bisaTutup(Map<String, dynamic> p) {
+    final api = ApiService.instance;
+    return p['status'] == 'AKTIF' && (api.isHse || p['pemohon'] == api.user?['id']);
   }
 
   bool _bisaApprove(String status) {
@@ -112,6 +137,26 @@ class _PtwScreenState extends State<PtwScreen> {
                               child: OutlinedButton(onPressed: () => _putuskan(p, 'tolak'), child: const Text('Tolak')),
                             ),
                           ]),
+                        ),
+                      if (_bisaTutup(p))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 42)),
+                            onPressed: () => _tutup(p),
+                            icon: const Icon(Icons.task_alt),
+                            label: const Text('Tutup izin (unggah scan)'),
+                          ),
+                        ),
+                      if (status == 'SELESAI')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            (p['bukti_penutupan'] ?? '').toString().isNotEmpty
+                                ? 'Ditutup, scan bertanda tangan tersimpan.'
+                                : 'Ditutup tanpa scan (data lama).',
+                            style: const TextStyle(color: Colors.black54),
+                          ),
                         ),
                     ]),
                   ),

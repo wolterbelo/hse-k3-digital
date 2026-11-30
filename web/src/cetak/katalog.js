@@ -29,6 +29,12 @@ export const DOKUMEN = [
     endpoint: "/ptw/", modul: "/ptw", kosong: true,
   },
   {
+    id: "loto", grup: GRUP[1], kode: "K3-FRM-17", judul: "Sertifikat Isolasi Energi (Lock Out Tag Out / LOTO)",
+    dasar: "PP No. 50 Tahun 2012 elemen 6 (keamanan bekerja); Permenaker No. 12 Tahun 2015 (K3 listrik); Permenaker No. 38 Tahun 2016 (K3 pesawat tenaga dan produksi); praktik acuan OSHA 29 CFR 1910.147",
+    endpoint: "/ptw/", modul: "/ptw", kosong: true,
+    ket: "Isolasi mekanikal & elektrikal, pengaktifan dan pembatalan isolasi oleh isolation authority & area authority. Dicetak dari PTW (data terisi) atau kosong.",
+  },
+  {
     id: "inspeksi", grup: GRUP[1], kode: "K3-FRM-04", judul: "Checklist Inspeksi K3",
     dasar: "PP No. 50 Tahun 2012 - standar pemantauan (elemen 7)",
     endpoint: "/inspections/", modul: "/inspeksi", kosong: true,

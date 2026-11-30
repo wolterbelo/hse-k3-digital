@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { BuktiDialog, LinkBukti } from "../components/Bukti";
 import { Badge, ErrorBox, Field } from "../components/ui";
 import { STATUS_CAPA, fmtDate } from "../labels";
 
@@ -10,6 +11,7 @@ export default function Capa() {
   const [sp, setSp] = useSearchParams();
   const [rows, setRows] = useState([]);
   const [error, setError] = useState(null);
+  const [lapor, setLapor] = useState(null); // CAPA yang sedang dilaporkan selesai
   const status = sp.get("status") || "";
   const terlambat = sp.get("terlambat") || "";
   const showForm = sp.get("baru") === "1";
@@ -63,14 +65,18 @@ export default function Capa() {
                   <td style={{ color: c.terlambat ? "var(--merah)" : undefined, fontWeight: c.terlambat ? 600 : 400 }}>
                     {fmtDate(c.tenggat)}{c.terlambat && <div className="small">Terlambat</div>}
                   </td>
-                  <td><Badge value={c.status} label={STATUS_CAPA[c.status]} /></td>
+                  <td>
+                    <Badge value={c.status} label={STATUS_CAPA[c.status]} />
+                    {["SELESAI", "TERVERIFIKASI"].includes(c.status) && <div className="small"><LinkBukti url={c.bukti} /></div>}
+                  </td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     {c.status === "TERBUKA" && (isPic || isHSE) && <button className="btn btn-sm" onClick={() => act(c, "mulai")}>Mulai</button>}
                     {["TERBUKA", "PROSES"].includes(c.status) && (isPic || isHSE) && (
-                      <button className="btn btn-sm" onClick={() => { const n = prompt("Apa yang sudah dikerjakan?"); if (n !== null) act(c, "selesai", { catatan: n }); }}>Lapor selesai</button>
+                      <button className="btn btn-sm" onClick={() => setLapor(c)}>Lapor selesai</button>
                     )}
                     {c.status === "SELESAI" && isHSE && <>
-                      <button className="btn btn-sm btn-ok" onClick={() => act(c, "verifikasi", { diterima: true })}>Terima</button>{" "}
+                      <button className="btn btn-sm btn-ok" disabled={!c.bukti} title={c.bukti ? "" : "Belum ada bukti penyelesaian"}
+                        onClick={() => act(c, "verifikasi", { diterima: true })}>Terima</button>{" "}
                       <button className="btn btn-sm" onClick={() => act(c, "verifikasi", { diterima: false, catatan: prompt("Alasan dikembalikan") || "" })}>Kembalikan</button>
                     </>}
                   </td>
@@ -81,6 +87,17 @@ export default function Capa() {
         </table>
         {rows.length === 0 && <div className="empty">Tidak ada tindakan perbaikan dengan filter ini.</div>}
       </div>
+      {lapor && (
+        <BuktiDialog
+          judul={`Lapor selesai ${lapor.nomor}`}
+          penjelasan={`${lapor.judul}. Unggah foto sesudah perbaikan atau dokumen bukti tindakan (nota, berita acara, daftar hadir, dsb.).`}
+          labelFile="Foto / dokumen bukti penyelesaian"
+          catatan={{ label: "Apa yang sudah dikerjakan", wajib: true, placeholder: "APAR sudah diisi ulang oleh vendor, tekanan normal." }}
+          tombol="Unggah & lapor selesai"
+          onBatal={() => setLapor(null)}
+          onKirim={async (fd) => { await api(`/capa/${lapor.id}/selesai/`, { method: "POST", body: fd }); setLapor(null); load(); }}
+        />
+      )}
     </>
   );
 }

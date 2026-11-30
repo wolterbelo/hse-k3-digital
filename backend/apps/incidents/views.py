@@ -4,6 +4,7 @@ from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
+from apps.core.bukti import wajib_bukti
 from apps.core.permissions import IsHSE, can_view_all, is_hse
 from apps.notifications.services import notify
 
@@ -16,7 +17,9 @@ class IncidentViewSet(viewsets.ModelViewSet):
     """
     /api/incidents/                 GET list, POST lapor baru
     /api/incidents/{id}/            GET detail, PATCH, DELETE
-    /api/incidents/{id}/verifikasi/ POST (HSE) ubah status + catatan
+    /api/incidents/{id}/verifikasi/ POST (HSE) ubah status + catatan.
+                                    Menutup (status SELESAI) WAJIB multipart dengan file "bukti"
+                                    (laporan investigasi / berita acara penutupan).
     /api/incidents/{id}/foto/       POST multipart upload foto
     """
 
@@ -56,6 +59,9 @@ class IncidentViewSet(viewsets.ModelViewSet):
         ser.is_valid(raise_exception=True)
         d = ser.validated_data
         dari = inc.status
+        if d["status"] == "SELESAI" and dari != "SELESAI":
+            inc.bukti_penutupan = wajib_bukti(request, "bukti", "Bukti penutupan",
+                                              "Laporan tetap terbuka sampai laporan investigasi / berita acara diunggah.")
         inc.status = d["status"]
         inc.catatan_verifikasi = d.get("catatan", inc.catatan_verifikasi)
         for f in ("tingkat_keparahan", "kategori", "hari_hilang", "akar_masalah"):

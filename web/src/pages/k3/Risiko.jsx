@@ -1,7 +1,9 @@
 // HIRADC (identifikasi bahaya, penilaian & pengendalian risiko) dan JSA (analisis keselamatan pekerjaan)
+import { useState } from "react";
 import { api } from "../../api";
 import { useAuth } from "../../auth";
 import ResourcePage, { today, addDays } from "../../components/Resource";
+import { BuktiDialog, LinkBukti } from "../../components/Bukti";
 import { Badge } from "../../components/ui";
 import {
   HIERARKI, KONDISI, STATUS_DOK, TINGKAT_RISIKO, TONE_RISIKO, fmtDate, tingkatRisiko,
@@ -16,10 +18,36 @@ function RiskBadge({ p, k }) {
   return <Badge value={t} tone={TONE_RISIKO[t]} label={`${skor} ${TINGKAT_RISIKO[t]}`} />;
 }
 
-function Approve({ row, reload, endpoint }) {
+// Menyetujui = mengunggah scan lembar yang sudah ditandatangani. Tanpa scan, status tetap Draft.
+function Approve({ row, reload, endpoint, cetak }) {
   const { user } = useAuth();
+  const [buka, setBuka] = useState(false);
   if (row.status !== "DRAFT" || !["HSE_OFFICER", "ADMIN"].includes(user.role)) return null;
-  return <button className="btn btn-sm btn-ok" onClick={() => api(`${endpoint}${row.id}/setujui/`, { method: "POST" }).then(reload)}>Setujui</button>;
+  return (
+    <>
+      <button className="btn btn-sm btn-ok" onClick={() => setBuka(true)}>Setujui</button>
+      {buka && (
+        <BuktiDialog
+          judul={`Setujui ${row.nomor}`}
+          penjelasan={<>Cetak dokumen ini (<a href={`/cetak/${cetak}/${row.id}`} target="_blank" rel="noreferrer">buka cetakan</a>),
+            tandatangani bagian persetujuan, lalu unggah scan / fotonya di sini.</>}
+          labelFile="Scan lembar bertanda tangan"
+          tombol="Unggah & setujui"
+          onBatal={() => setBuka(false)}
+          onKirim={async (fd) => { await api(`${endpoint}${row.id}/setujui/`, { method: "POST", body: fd }); setBuka(false); reload(); }}
+        />
+      )}
+    </>
+  );
+}
+
+function StatusDok({ r }) {
+  return (
+    <>
+      <Badge value={r.status} label={STATUS_DOK[r.status]} />
+      {r.status === "DISETUJUI" && <div className="small"><LinkBukti url={r.bukti_persetujuan} label="Scan bertanda tangan" kosong="Tanpa scan (data lama)" /></div>}
+    </>
+  );
 }
 
 export function Hiradc() {
@@ -40,9 +68,9 @@ export function Hiradc() {
           </div>
         ) },
         { label: "Rev.", key: "revisi" },
-        { label: "Status", render: (r) => <Badge value={r.status} label={STATUS_DOK[r.status]} /> },
+        { label: "Status", render: (r) => <StatusDok r={r} /> },
       ]}
-      rowActions={(r, reload) => <Approve row={r} reload={reload} endpoint="/hiradc/" />}
+      rowActions={(r, reload) => <Approve row={r} reload={reload} endpoint="/hiradc/" cetak="hiradc" />}
       fields={[
         { key: "judul", label: "Judul", required: true, placeholder: "HIRADC Area Produksi CNC" },
         { key: "departemen", label: "Departemen" },
@@ -91,9 +119,9 @@ export function Jsa() {
         { label: "Langkah", render: (r) => r.langkah.length },
         { label: "PTW", render: (r) => r.ptw_nomor || "-" },
         { label: "Dibuat oleh", render: (r) => r.dibuat_oleh_nama || "-" },
-        { label: "Status", render: (r) => <Badge value={r.status} label={STATUS_DOK[r.status]} /> },
+        { label: "Status", render: (r) => <StatusDok r={r} /> },
       ]}
-      rowActions={(r, reload) => <Approve row={r} reload={reload} endpoint="/jsa/" />}
+      rowActions={(r, reload) => <Approve row={r} reload={reload} endpoint="/jsa/" cetak="jsa" />}
       fields={[
         { key: "pekerjaan", label: "Nama pekerjaan", required: true },
         { key: "lokasi", label: "Lokasi" },

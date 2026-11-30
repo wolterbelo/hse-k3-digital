@@ -322,6 +322,33 @@ label.field > span { display: block; font-weight: 600; font-size: 14px; margin-b
 .doc td, .doc th { border: 1px solid #000; padding: 3px 6px; vertical-align: top; }
 .doc-kop { margin-bottom: 8px; }
 .doc-logo { width: 22mm; text-align: center; vertical-align: middle !important; }
+/* --- Sertifikat isolasi energi (LOTO): muat 1 halaman A4 --- */
+.loto { font-size: 8pt; }
+.loto table { table-layout: fixed; width: 100%; }
+.loto .doc-kop { margin-bottom: 1mm; }
+.loto-ref { display: flex; justify-content: space-between; gap: 4mm; font-size: 8pt; margin: 0.5mm 0; }
+.loto-bar { background: #111; color: #fff; font: 700 8pt Arial, sans-serif; padding: 0.6mm 2mm; margin-top: 1.2mm;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.loto .doc-tbl { margin-bottom: 0; }
+.loto .doc-tbl.kecil td, .loto .doc-tbl.kecil th { font-size: 7.5pt; padding: 0.5px 2px; height: 5.4mm; overflow: hidden; }
+.loto-id td span { color: #333; margin-right: 3px; }
+.loto-id td { vertical-align: top; }
+.loto-jenis b { display: block; font-size: 7.5pt; }
+.loto-jenis .doc-kotak { margin: 0 6px 0 0; font-size: 7.5pt; }
+.loto-jenis .doc-kotak i { width: 9px; height: 9px; }
+.loto-op { display: inline-flex; align-items: center; gap: 2px; margin: 0 2px; white-space: nowrap; font-size: 7pt; }
+.loto-op i { width: 7px; height: 7px; border: 1px solid #000; display: inline-block; }
+.loto-amp { font-size: 7pt; white-space: nowrap; }
+.loto-lain { border: 1px solid #000; border-top: 0; height: 6mm; padding: 0 3px; font-size: 7.5pt; }
+.loto-nyata { display: grid; grid-template-columns: 7mm 1fr 50mm; border: 1px solid #000; border-top: 0; break-inside: avoid; }
+.loto-bar + .loto-nyata { border-top: 1px solid #000; }
+.loto-nyata-cek { display: grid; place-items: center; }
+.loto-nyata-cek i { width: 3.5mm; height: 3.5mm; border: 1px solid #000; border-radius: 1mm; }
+.loto-nyata-isi { padding: 0.6mm 1.5mm; font-size: 7.3pt; line-height: 1.25; }
+.loto-nyata-isi ol { margin: 0; padding-left: 4mm; }
+.loto-nyata-ttd { border-left: 1px solid #000; padding: 0.6mm 1.5mm; display: flex; flex-direction: column; justify-content: space-between; font-size: 7.3pt; }
+.loto-distribusi { display: flex; flex-wrap: wrap; gap: 2mm; align-items: center; margin-top: 1.2mm; font-size: 8pt; }
+.loto .doc-catatan { font-size: 7pt; margin: 1mm 0 0; }
 .doc-cakupan { margin: 2mm 0 1mm; font-size: 9pt; }
 .doc-logo img { display: block; max-width: 20mm; max-height: 18mm; margin: auto; object-fit: contain; }
 .logo-box { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
@@ -388,3 +415,17 @@ label.field > span { display: block; font-weight: 600; font-size: 14px; margin-b
   .side.open .nav { display: flex; }
   .side .nav-grup { flex-basis: 100%; padding: 8px 10px 0; }
 }
+
+/* --- Bukti penutupan: status berubah setelah file / scan diunggah --- */
+.bukti-latar { position: fixed; inset: 0; z-index: 50; background: rgba(20, 28, 30, 0.55);
+  display: grid; place-items: center; padding: 16px; }
+.bukti-dialog { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow: auto; margin: 0; }
+.bukti-dialog h2 { margin-bottom: 6px; }
+.bukti-aturan { background: var(--oranye-bg); color: var(--oranye); border-radius: var(--radius);
+  padding: 8px 10px; margin: 0 0 10px; font-weight: 600; }
+.bukti-terpilih { margin: -6px 0 12px; color: var(--hijau); }
+.bukti-wajib { border: 1px dashed var(--oranye); background: var(--oranye-bg); border-radius: var(--radius);
+  padding: 10px 12px 2px; margin-bottom: 12px; }
+.bukti-wajib p { margin: 0 0 8px; color: var(--oranye); }
+.bukti-ringkas { margin-top: 12px; font-size: 14px; }
+.bukti-link { font-weight: 600; }

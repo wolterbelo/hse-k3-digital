@@ -23,9 +23,9 @@ class PermitToWorkSerializer(serializers.ModelSerializer):
             "id", "nomor", "pemohon", "pemohon_nama", "jenis_pekerjaan", "jenis_display", "judul",
             "deskripsi", "lokasi", "latitude", "longitude", "mulai", "selesai", "jumlah_pekerja",
             "kontraktor", "bahaya", "pengendalian", "apd", "status", "status_display",
-            "ditutup_pada", "catatan_penutupan", "approvals", "created_at", "updated_at",
+            "ditutup_pada", "catatan_penutupan", "bukti_penutupan", "approvals", "created_at", "updated_at",
         )
-        read_only_fields = ("nomor", "pemohon", "status", "ditutup_pada", "catatan_penutupan")
+        read_only_fields = ("nomor", "pemohon", "status", "ditutup_pada", "catatan_penutupan", "bukti_penutupan")
 
     def validate(self, attrs):
         mulai = attrs.get("mulai", getattr(self.instance, "mulai", None))

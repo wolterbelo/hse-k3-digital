@@ -34,10 +34,11 @@ class IncidentSerializer(serializers.ModelSerializer):
             "tingkat_keparahan", "judul", "deskripsi", "lokasi", "latitude", "longitude",
             "waktu_kejadian", "status", "status_display", "nama_korban", "hari_hilang",
             "diverifikasi_oleh", "diverifikasi_oleh_nama", "diverifikasi_pada",
-            "catatan_verifikasi", "akar_masalah", "foto", "log", "created_at", "updated_at",
+            "catatan_verifikasi", "akar_masalah", "bukti_penutupan", "foto", "log", "created_at", "updated_at",
         )
         read_only_fields = (
             "nomor", "pelapor", "status", "diverifikasi_oleh", "diverifikasi_pada", "catatan_verifikasi",
+            "bukti_penutupan",
         )
 
 

@@ -166,9 +166,11 @@ def _uraian_otomatis(lama, baru):
 
 
 def catat_riwayat(doc, jenis, ringkasan, user):
+    # catatan CABUT menyimpan bukti pencabutan; jenis lain menyimpan file dokumen versi saat itu
+    berkas = doc.bukti_cabut.name if jenis == "CABUT" and doc.bukti_cabut else (doc.file.name or "")
     return DocumentRevision.objects.create(
         dokumen=doc, jenis=jenis, revisi=doc.revisi, tanggal_berlaku=doc.tanggal_berlaku,
-        tanggal_tinjau=doc.tanggal_tinjau, file=doc.file.name or "", ringkasan=ringkasan, oleh=user)
+        tanggal_tinjau=doc.tanggal_tinjau, file=berkas, ringkasan=ringkasan, oleh=user)
 
 
 class ControlledDocumentViewSet(HSEManagedViewSet):
@@ -178,6 +180,10 @@ class ControlledDocumentViewSet(HSEManagedViewSet):
 
     Setiap perubahan penting (revisi, tanggal, file, dicabut, judul, distribusi, pemilik) dicatat otomatis
     ke riwayat beserta file versi saat itu. Naik revisi wajib disertai `ringkasan_perubahan`.
+
+    Kirim data + file dalam SATU permintaan multipart. Wajib file:
+    - dicabut=true                                   -> `bukti_cabut`
+    - revisi naik / tanggal berubah / aktif kembali  -> `file` baru
     """
 
     serializer_class = ControlledDocumentSerializer

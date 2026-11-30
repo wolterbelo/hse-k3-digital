@@ -144,6 +144,106 @@ function Ptw({ d, prof, meta }) {
 }
 
 // ---------------------------------------------------------------------------
+// Format "Sertifikat Isolasi Energi" (mengikuti contoh formulir yang dipakai perusahaan)
+const Op = ({ children }) => <span className="loto-op"><i />{children}</span>;
+const PERNYATAAN = {
+  aktifIso: ["Instalasi tersebut di atas sudah terisolasi dengan baik dari sumber energi dan sudah dilakukan pengujian atas keberhasilan isolasi.",
+    "LOTO sudah dilakukan dan anak kunci gembok disimpan di ......................................................................",
+    "Titik-titik isolasi dan langkah pencegahan yang dilakukan sudah dijelaskan kepada pihak terkait."],
+  aktifArea: ["Isolasi dan kontrol yang dilakukan sudah sesuai dengan kebutuhan pekerjaan dan sudah diketahui oleh pihak-pihak terkait pekerjaan.",
+    "Isolasi dan kontrol yang dilakukan sudah diuji dan memenuhi kriteria keselamatan.",
+    "Peralatan dinyatakan aman untuk dilakukan pekerjaan atasnya.",
+    "Titik-titik isolasi dan langkah pencegahan yang dilakukan sudah dijelaskan kepada pihak terkait."],
+  batalArea: ["Pekerjaan berkaitan dengan isolasi dalam sertifikat ini sudah selesai.",
+    "Pekerjaan dalam izin kerja terkait sertifikat isolasi ini sudah diamankan dari lokasi kerja dan dinyatakan selesai.",
+    "Isolasi dan kontrol dalam sertifikat ini dapat dilepaskan; instalasi dikembalikan ke kondisi normal.",
+    "Pelepasan titik-titik isolasi dan langkah pencegahan yang dilakukan sudah dijelaskan kepada pihak terkait."],
+  batalIso: ["Isolasi atas instalasi tersebut di atas sudah dilepaskan, sumber energi sudah tersambung dan sudah diuji untuk operasi normal.",
+    "LOTO sudah dibatalkan dan peralatannya (gembok, tag) dikembalikan untuk disimpan.",
+    "Titik-titik isolasi dan langkah pencegahan telah dibatalkan dan dijelaskan kepada pihak terkait."],
+};
+function Pernyataan({ butir, peran }) {
+  return (
+    <div className="loto-nyata">
+      <div className="loto-nyata-cek"><i /></div>
+      <div className="loto-nyata-isi">Dengan ini saya menyatakan bahwa:<ol>{butir.map((t) => <li key={t}>{t}</li>)}</ol></div>
+      <div className="loto-nyata-ttd"><b>{peran}:</b><span>Nama: ..............................<br />Tgl: .............. Jam: ..........</span></div>
+    </div>
+  );
+}
+function TabelIsolasi({ jenis }) {
+  const mek = jenis === "mek";
+  return (
+    <>
+      <table className="doc-tbl kecil loto-tbl">
+        <thead>
+          <tr>
+            <th style={{ width: "12%" }}>Kontrol</th><th style={{ width: "13%" }}>Lokasi / No. ID</th>
+            <th style={{ width: "13%" }}>{mek ? "Blind" : "Switch"}</th><th style={{ width: "14%" }}>{mek ? "Valve" : "Fuse / Breaker"}</th>
+            <th style={{ width: "15%" }}>Test</th><th style={{ width: "9%" }}>Tagging</th><th style={{ width: "10%" }}>No. Padlock</th><th>Catatan</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[1, 2, 3, 4].map((n) => (
+            <tr key={n}>
+              <td /><td />
+              <td className="c">{mek ? <><Op>Ya</Op><Op>Tidak</Op></> : <><Op>ON</Op><Op>OFF</Op></>}</td>
+              <td className="c">{mek ? <><Op>Buka</Op><Op>Tutup</Op></> : <span className="loto-amp">....... / ....... A</span>}</td>
+              <td className="c"><Op>OK</Op><Op>Not OK</Op></td><td /><td /><td />
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="loto-lain">Kontrol lainnya:</div>
+    </>
+  );
+}
+function Loto({ d, prof, meta }) {
+  return (
+    <div className="loto">
+      <Kop prof={prof} meta={meta} nomor={d ? `LOTO/${d.nomor}` : ""} tanggal={d?.mulai} />
+      <div className="loto-ref"><span>Ref. izin kerja (PTW): <b>{d?.nomor || "......................"}</b></span><span>No. sertifikat: <b>{d ? `LOTO/${d.nomor}` : "......................"}</b></span></div>
+
+      <div className="loto-bar">I. IDENTITAS PERALATAN DAN ISOLASI</div>
+      <table className="doc-tbl kecil loto-id">
+        <tbody>
+          <tr>
+            <td style={{ width: "37%" }}><span>Tanggal:</span> {d ? `${tgl(d.mulai)} ${jam(d.mulai)}` : ""}</td>
+            <td style={{ width: "37%" }}><span>Lokasi:</span> {d?.lokasi || ""}</td>
+            <td rowSpan={4} className="loto-jenis">
+              <b>Jenis isolasi</b>
+              <Kotak>Mekanikal</Kotak><Kotak>Elektrikal</Kotak><br /><Kotak>Instrument</Kotak><Kotak>Automation</Kotak>
+              <b style={{ marginTop: 3 }}>Durasi isolasi</b>
+              <Kotak>Waktu kerja</Kotak><Kotak>Waktu panjang</Kotak>
+            </td>
+          </tr>
+          <tr><td><span>ID peralatan:</span></td><td><span>Deskripsi peralatan:</span></td></tr>
+          <tr><td colSpan={2} style={{ height: "9mm" }}><span>Deskripsi isolasi / pekerjaan:</span> {d?.judul || ""}</td></tr>
+          <tr><td style={{ height: "7mm" }}><span>Area authority:</span></td><td><span>Isolation authority:</span></td></tr>
+        </tbody>
+      </table>
+
+      <div className="loto-bar">II.A. ISOLASI MEKANIKAL</div>
+      <TabelIsolasi jenis="mek" />
+      <div className="loto-bar">II.B. ISOLASI ELEKTRIKAL</div>
+      <TabelIsolasi jenis="el" />
+
+      <div className="loto-bar">III. PENGAKTIFAN ISOLASI</div>
+      <Pernyataan butir={PERNYATAAN.aktifIso} peran="Isolation authority" />
+      <Pernyataan butir={PERNYATAAN.aktifArea} peran="Area authority" />
+      <div className="loto-bar">IV. PEMBATALAN ISOLASI</div>
+      <Pernyataan butir={PERNYATAAN.batalArea} peran="Area authority" />
+      <Pernyataan butir={PERNYATAAN.batalIso} peran="Isolation authority" />
+
+      <div className="loto-distribusi">
+        <span>Distribusi:</span><Kotak>Asli - Pemohon izin</Kotak><Kotak>Salinan - Dept. terkait</Kotak><Kotak>Salinan - HSE</Kotak>
+      </div>
+      <Catatan>Isolation authority = orang berwenang yang melakukan isolasi &amp; LOTO. Area authority = penanggung jawab area / peralatan. Satu gembok satu orang; gembok hanya dilepas pemiliknya. Acuan: PP 50/2012 elemen 6; Permenaker 12/2015; Permenaker 38/2016; OSHA 29 CFR 1910.147.</Catatan>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 const HASIL = { SESUAI: "Sesuai", TIDAK_SESUAI: "Tidak sesuai", NA: "N.A." };
 function Inspeksi({ d, prof, meta }) {
   return (
@@ -542,6 +642,7 @@ export const DOCS = {
   "laporan-kecelakaan": LaporanKecelakaan, investigasi: Investigasi, drill: Drill, mcu: Mcu,
   "lingkungan-kerja": LingkunganKerja, limbah: Limbah, toolbox: Toolbox, pelatihan: Pelatihan,
   "notulen-p2k3": NotulenP2k3, "laporan-p2k3": LaporanP2k3, "daftar-induk": DaftarInduk,
+  loto: Loto,
   "riwayat-dokumen": RiwayatDokumen,
 };
 

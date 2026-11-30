@@ -135,6 +135,17 @@ class ApiService {
   Future<dynamic> patch(String path, Map<String, dynamic> body) =>
       _send(() => http.patch(_uri(path), headers: _headers(), body: jsonEncode(body)));
 
+  /// Kirim aksi + satu file bukti (multipart), mis. tutup PTW, lapor selesai CAPA, setujui JSA.
+  /// Server menolak (status tidak berubah) bila file tidak ikut.
+  Future<dynamic> postBukti(String path, String filePath, {Map<String, String> fields = const {}, String field = 'bukti'}) {
+    return _send(() async {
+      final req = http.MultipartRequest('POST', _uri(path))..headers.addAll(_headers(json: false));
+      req.fields.addAll(fields);
+      req.files.add(await http.MultipartFile.fromPath(field, filePath));
+      return http.Response.fromStream(await req.send());
+    });
+  }
+
   /// Upload foto (multipart). field = 'file'
   Future<dynamic> uploadFiles(String path, List<String> filePaths) {
     return _send(() async {

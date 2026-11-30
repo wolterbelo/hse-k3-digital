@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
+import { BUKTI_ACCEPT, LinkBukti, cekBerkas } from "../components/Bukti";
 import IncidentMap from "../components/IncidentMap";
 import { Badge, ErrorBox, Field } from "../components/ui";
 import { KATEGORI, KEPARAHAN, STATUS_CAPA, STATUS_INSIDEN, fmtDate, fmtDateTime } from "../labels";
@@ -88,7 +89,14 @@ export default function IncidentDetail() {
         </div>
 
         <div className="grid">
-          {isHSE && <VerifyForm inc={inc} onDone={setInc} />}
+          {inc.status === "SELESAI" && (
+            <section className="panel panel-pad bukti-ringkas">
+              <b>Bukti penutupan</b>
+              <div><LinkBukti url={inc.bukti_penutupan} label="Lihat laporan investigasi / berita acara"
+                kosong="Ditutup sebelum aturan bukti berlaku (tanpa file)" /></div>
+            </section>
+          )}
+          {isHSE && <VerifyForm key={inc.status} inc={inc} onDone={setInc} />}
           <section className="panel panel-pad">
             <h2 style={{ marginBottom: 12 }}>Riwayat</h2>
             <ul className="timeline">
@@ -119,15 +127,29 @@ function VerifyForm({ inc, onDone }) {
   });
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
+  const [bukti, setBukti] = useState(null);
+  const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  // menutup laporan (SELESAI) wajib melampirkan laporan investigasi / berita acara penutupan
+  const perluBukti = form.status === "SELESAI" && inc.status !== "SELESAI";
 
   async function submit(e) {
     e.preventDefault();
     setError(null);
+    const isi = { ...form, hari_hilang: +form.hari_hilang || 0 };
+    let body = isi;
+    if (perluBukti) {
+      const salah = cekBerkas(bukti);
+      if (salah) { setError(new Error(`Laporan belum bisa ditutup: ${salah}`)); return; }
+      body = new FormData();
+      Object.entries(isi).forEach(([k, v]) => body.append(k, v ?? ""));
+      body.append("bukti", bukti);
+    }
+    setBusy(true);
     try {
-      onDone(await api(`/incidents/${inc.id}/verifikasi/`, { method: "POST", body: { ...form, hari_hilang: +form.hari_hilang || 0 } }));
+      onDone(await api(`/incidents/${inc.id}/verifikasi/`, { method: "POST", body }));
       setSaved(true);
-    } catch (err) { setError(err); }
+    } catch (err) { setError(err); } finally { setBusy(false); }
   }
 
   return (
@@ -157,7 +179,17 @@ function VerifyForm({ inc, onDone }) {
       )}
       <Field label="Akar masalah"><textarea value={form.akar_masalah} onChange={set("akar_masalah")} /></Field>
       <Field label="Catatan untuk pelapor"><textarea value={form.catatan} onChange={set("catatan")} placeholder="Terima kasih, sudah ditindaklanjuti..." /></Field>
-      <button className="btn btn-primary">Simpan tindak lanjut</button>
+      {perluBukti && (
+        <div className="bukti-wajib">
+          <Field label="Bukti penutupan *" hint="Scan laporan investigasi / berita acara penutupan yang sudah ditandatangani. PDF atau foto, maks 10 MB.">
+            <input type="file" accept={BUKTI_ACCEPT} onChange={(e) => setBukti(e.target.files[0] || null)} />
+          </Field>
+          <p className="small">Tanpa file ini status tidak berubah menjadi Selesai.</p>
+        </div>
+      )}
+      <button className="btn btn-primary" disabled={busy || (perluBukti && !bukti)}>
+        {busy ? "Menyimpan..." : perluBukti ? "Unggah bukti & tutup laporan" : "Simpan tindak lanjut"}
+      </button>
     </form>
   );
 }

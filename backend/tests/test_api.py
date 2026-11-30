@@ -24,11 +24,20 @@ def make_user(username, role):
 
 class BaseAPITest(TestCase):
     def setUp(self):
+        import tempfile
+        from django.test import override_settings
+        self._media_dasar = override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+        self._media_dasar.enable()
+        self.addCleanup(self._media_dasar.disable)
         self.pekerja = make_user("joko", "PEKERJA")
         self.pekerja2 = make_user("dedi", "PEKERJA")
         self.pengawas = make_user("budi", "PENGAWAS")
         self.hse = make_user("rina", "HSE_OFFICER")
         self.manajer = make_user("agus", "MANAJEMEN")
+
+    def bukti(self, nama="scan-bertanda-tangan.pdf", isi=b"%PDF-1.4 bukti"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile(nama, isi, content_type="application/pdf")
 
     def client_for(self, user):
         c = APIClient()
@@ -83,6 +92,21 @@ class IncidentTest(BaseAPITest):
         edit = self.client_for(self.pekerja).patch(f"/api/incidents/{iid}/", {"judul": "x"}, format="json")
         self.assertEqual(edit.status_code, 403)
 
+    def test_close_requires_evidence(self):
+        iid = self.client_for(self.pekerja).post("/api/incidents/", self.incident_payload(), format="json").data["id"]
+        hse = self.client_for(self.hse)
+        r = hse.post(f"/api/incidents/{iid}/verifikasi/", {"status": "SELESAI"}, format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(hse.get(f"/api/incidents/{iid}/").data["status"], "DILAPORKAN")
+        # menolak laporan tidak valid tidak perlu bukti
+        r = hse.post(f"/api/incidents/{iid}/verifikasi/", {"status": "INVESTIGASI"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        r = hse.post(f"/api/incidents/{iid}/verifikasi/",
+                     {"status": "SELESAI", "catatan": "Ditutup", "bukti": self.bukti()}, format="multipart")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["status"], "SELESAI")
+        self.assertTrue(r.data["bukti_penutupan"])
+
 
 class PTWTest(BaseAPITest):
     def payload(self):
@@ -102,8 +126,19 @@ class PTWTest(BaseAPITest):
         r2 = self.client_for(self.hse).post(f"/api/ptw/{pid}/setujui/")
         self.assertEqual(r2.data["status"], "AKTIF")
         self.assertEqual(len(r2.data["approvals"]), 2)
-        r3 = self.client_for(self.pekerja).post(f"/api/ptw/{pid}/tutup/", {"catatan": "selesai"}, format="json")
+        # tanpa scan PTW bertanda tangan -> ditolak, status tetap AKTIF
+        tanpa = self.client_for(self.pekerja).post(f"/api/ptw/{pid}/tutup/", {"catatan": "selesai"}, format="json")
+        self.assertEqual(tanpa.status_code, 400)
+        self.assertIn("bukti", tanpa.data)
+        self.assertEqual(self.client_for(self.pekerja).get(f"/api/ptw/{pid}/").data["status"], "AKTIF")
+        # file selain PDF/foto ditolak
+        exe = self.client_for(self.pekerja).post(f"/api/ptw/{pid}/tutup/", {"bukti": self.bukti("virus.exe")},
+                                                 format="multipart")
+        self.assertEqual(exe.status_code, 400)
+        r3 = self.client_for(self.pekerja).post(f"/api/ptw/{pid}/tutup/",
+                                                {"catatan": "selesai", "bukti": self.bukti()}, format="multipart")
         self.assertEqual(r3.data["status"], "SELESAI")
+        self.assertTrue(r3.data["bukti_penutupan"])
 
     def test_reject_and_time_validation(self):
         bad = self.payload()
@@ -134,7 +169,11 @@ class InspectionCapaTest(BaseAPITest):
 
         c = self.client_for(self.pengawas)  # PIC = inspektur
         self.assertEqual(c.post(f"/api/capa/{capa.id}/mulai/").data["status"], "PROSES")
-        self.assertEqual(c.post(f"/api/capa/{capa.id}/selesai/", {"catatan": "Diisi ulang"}).data["status"], "SELESAI")
+        self.assertEqual(c.post(f"/api/capa/{capa.id}/selesai/", {"catatan": "Diisi ulang"}).status_code, 400)
+        self.assertEqual(c.get(f"/api/capa/{capa.id}/").data["status"], "PROSES")
+        r = c.post(f"/api/capa/{capa.id}/selesai/", {"catatan": "Diisi ulang", "bukti": self.bukti("foto.jpg")},
+                   format="multipart")
+        self.assertEqual(r.data["status"], "SELESAI", r.data)
         v = self.client_for(self.hse).post(f"/api/capa/{capa.id}/verifikasi/", {"diterima": True}, format="json")
         self.assertEqual(v.data["status"], "TERVERIFIKASI")
 
