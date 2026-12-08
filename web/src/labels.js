@@ -84,7 +84,7 @@ export const TONE = {
   FIT: "ok", FIT_CATATAN: "info", UNFIT_SEMENTARA: "warn", UNFIT: "danger",
   TERJADWAL: "ok", SEGERA: "warn", TERLEWAT: "danger", JATUH_TEMPO: "danger", OK: "ok",
   AMAN: "ok", MELEWATI: "danger", KOSONG: "mute",
-  BERLAKU: "ok", SEGERA_TINJAU: "warn", LEWAT_TINJAU: "danger", DICABUT: "mute",
+  BERLAKU: "ok", SEGERA_TINJAU: "warn", LEWAT_TINJAU: "danger", DICABUT: "mute", BELUM_ADA: "info",
   KADALUARSA: "danger", SEGERA_KADALUARSA: "warn", SEUMUR_HIDUP: "info",
   BAIK: "ok", CUKUP: "info", PERLU_PERBAIKAN: "warn",
   MASUK: "info", KELUAR: "ok",
@@ -158,9 +158,10 @@ export const JENIS_RIWAYAT_DOK = {
 export const CAKUPAN_DAFTAR_INDUK = {
   berlaku: "Dokumen berlaku (tanpa yang dicabut)",
   tinjau: "Perlu ditinjau (≤ 30 hari & lewat tinjau)",
+  belum: "Belum ada file (dokumen yang masih harus disiapkan)",
   semua: "Semua dokumen (termasuk yang dicabut)",
 };
-export const STATUS_DOK_SMK3 = { BERLAKU: "Berlaku", SEGERA_TINJAU: "Tinjau ≤ 30 hari", LEWAT_TINJAU: "Lewat tinjau", DICABUT: "Dicabut" };
+export const STATUS_DOK_SMK3 = { BELUM_ADA: "Belum ada file", BERLAKU: "Berlaku", SEGERA_TINJAU: "Tinjau ≤ 30 hari", LEWAT_TINJAU: "Lewat tinjau", DICABUT: "Dicabut" };
 export const STATUS_SERTIFIKAT = { AKTIF: "Aktif", SEGERA_KADALUARSA: "Habis ≤ 60 hari", KADALUARSA: "Kadaluarsa", SEUMUR_HIDUP: "Tanpa masa berlaku" };
 export const UNSUR_P2K3 = { PENGUSAHA: "Pengusaha / manajemen", PEKERJA: "Pekerja" };
 export const POSISI_P2K3 = { KETUA: "Ketua", SEKRETARIS: "Sekretaris", ANGGOTA: "Anggota" };

@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from . import pelaporan as lapor
 from .models import Incident, IncidentLog, IncidentPhoto
 
 
@@ -26,6 +27,16 @@ class IncidentSerializer(serializers.ModelSerializer):
     diverifikasi_oleh_nama = serializers.CharField(source="diverifikasi_oleh.nama", read_only=True, default=None)
     foto = IncidentPhotoSerializer(many=True, read_only=True)
     log = IncidentLogSerializer(many=True, read_only=True)
+    pelaporan = serializers.SerializerMethodField()
+
+    def get_pelaporan(self, obj):
+        """Status kewajiban lapor Disnaker / BPJS (batas 2x24 jam) beserta tautan bukti."""
+        r = lapor.ringkasan(obj)
+        req = self.context.get("request")
+        for x in r["langkah"]:
+            berkas = getattr(obj, lapor.LANGKAH[x["kunci"]][2])
+            x["bukti"] = (req.build_absolute_uri(berkas.url) if req else berkas.url) if berkas else None
+        return r
 
     class Meta:
         model = Incident
@@ -34,7 +45,7 @@ class IncidentSerializer(serializers.ModelSerializer):
             "tingkat_keparahan", "judul", "deskripsi", "lokasi", "latitude", "longitude",
             "waktu_kejadian", "status", "status_display", "nama_korban", "hari_hilang",
             "diverifikasi_oleh", "diverifikasi_oleh_nama", "diverifikasi_pada",
-            "catatan_verifikasi", "akar_masalah", "bukti_penutupan", "foto", "log", "created_at", "updated_at",
+            "catatan_verifikasi", "akar_masalah", "bukti_penutupan", "pelaporan", "foto", "log", "created_at", "updated_at",
         )
         read_only_fields = (
             "nomor", "pelapor", "status", "diverifikasi_oleh", "diverifikasi_pada", "catatan_verifikasi",
@@ -49,3 +60,19 @@ class IncidentVerifySerializer(serializers.Serializer):
     kategori = serializers.ChoiceField(choices=[c[0] for c in Incident.KATEGORI], required=False)
     hari_hilang = serializers.IntegerField(required=False, min_value=0)
     akar_masalah = serializers.CharField(required=False, allow_blank=True)
+
+
+class PelaporanSerializer(serializers.Serializer):
+    """POST /incidents/{id}/pelaporan/ - catat satu langkah pelaporan (file bukti wajib)."""
+    langkah = serializers.ChoiceField(choices=list(lapor.LANGKAH))
+    waktu = serializers.DateTimeField(required=False)
+    kondisi_akhir = serializers.ChoiceField(choices=[c[0] for c in Incident.KONDISI_AKHIR], required=False)
+    catatan = serializers.CharField(required=False, allow_blank=True)
+
+
+class AturPelaporanSerializer(serializers.Serializer):
+    """POST /incidents/{id}/atur-pelaporan/ - pengecualian wajib lapor / klaim, dan daftar periksa klaim."""
+    wajib_lapor = serializers.BooleanField(required=False, allow_null=True)
+    klaim_bpjs = serializers.BooleanField(required=False, allow_null=True)
+    alasan = serializers.CharField(required=False, allow_blank=True)
+    kelengkapan = serializers.DictField(child=serializers.BooleanField(), required=False)

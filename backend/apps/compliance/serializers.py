@@ -83,6 +83,11 @@ class ControlledDocumentSerializer(serializers.ModelSerializer):
         if attrs.get("file"):
             return
         alasan = None
+        tanggal_berubah = any(k in attrs and attrs[k] != getattr(inst, k) for k in ("tanggal_berlaku", "tanggal_tinjau"))
+        if not inst.file and tanggal_berubah:
+            raise serializers.ValidationError({"file": (
+                "Dokumen ini belum punya file. Isi tanggal berlaku bersamaan dengan mengunggah file dokumen "
+                "yang sudah disahkan (scan / PDF).")})
         if inst.dicabut and not akan_dicabut:
             alasan = "Memberlakukan kembali dokumen"
         elif attrs.get("revisi", inst.revisi) > inst.revisi:
@@ -104,6 +109,10 @@ class ControlledDocumentSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"ringkasan_perubahan": "Isi ringkasan perubahan untuk revisi baru (apa yang diubah dan alasannya)."})
         self._wajib_file_baru(attrs)
+        ada_file = attrs.get("file") or (inst is not None and inst.file and attrs.get("file", True) is not None)
+        berlaku = attrs["tanggal_berlaku"] if "tanggal_berlaku" in attrs else getattr(inst, "tanggal_berlaku", None)
+        if ada_file and not berlaku:
+            raise serializers.ValidationError({"tanggal_berlaku": "Isi tanggal berlaku dokumen yang diunggah."})
         return attrs
 
     def create(self, validated):

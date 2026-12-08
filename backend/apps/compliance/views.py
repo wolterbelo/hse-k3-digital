@@ -191,8 +191,10 @@ class ControlledDocumentViewSet(HSEManagedViewSet):
 
     def perform_create(self, serializer):
         doc = serializer.save()
-        catat_riwayat(doc, "TERBIT", getattr(serializer, "_ringkasan", "") or "Dokumen diterbitkan / didaftarkan",
-                      self.request.user)
+        # dokumen yang baru didaftarkan tanpa file belum "terbit"; riwayat TERBIT dicatat saat file pertama diunggah
+        if doc.file:
+            catat_riwayat(doc, "TERBIT", getattr(serializer, "_ringkasan", "") or "Dokumen diterbitkan / didaftarkan",
+                          self.request.user)
 
     def perform_update(self, serializer):
         lama = _keadaan(serializer.instance)
@@ -213,6 +215,8 @@ class ControlledDocumentViewSet(HSEManagedViewSet):
             return
         if "dicabut" in berubah:
             jenis = "CABUT" if doc.dicabut else "AKTIF"
+        elif not lama["file"] and baru["file"] and not doc.riwayat.exists():
+            jenis = "TERBIT"  # file pertama untuk dokumen yang sebelumnya hanya terdaftar
         elif "revisi" in berubah:
             jenis = "REVISI"
         elif berubah & {"tanggal_berlaku", "tanggal_tinjau"}:
@@ -230,6 +234,13 @@ class ControlledDocumentViewSet(HSEManagedViewSet):
     @action(detail=False, methods=["get"])
     def kesiapan(self, request):
         return Response(kesiapan_smk3())
+
+    @action(detail=False, methods=["post"], url_path="isi-standar")
+    def isi_standar(self, request):
+        """POST (HSE) - tambahkan daftar dokumen standar SMK3 yang belum ada (tidak menimpa yang sudah ada)."""
+        from .dokumen_standar import isi_dokumen_standar
+        dibuat, dilewati = isi_dokumen_standar()
+        return Response({"dibuat": dibuat, "dilewati": dilewati})
 
 
 class KepatuhanView(APIView):

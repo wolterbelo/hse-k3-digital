@@ -106,7 +106,7 @@ class ControlledDocument(BaseModel):
     jenis = models.CharField(max_length=10, choices=JENIS)
     elemen = models.PositiveSmallIntegerField("Elemen SMK3", choices=ELEMEN_SMK3)
     revisi = models.PositiveSmallIntegerField(default=0)
-    tanggal_berlaku = models.DateField()
+    tanggal_berlaku = models.DateField(null=True, blank=True, help_text="Diisi bersamaan dengan unggah file yang sudah disahkan")
     tanggal_tinjau = models.DateField("Tinjau / perpanjang paling lambat", null=True, blank=True)
     pemilik = models.CharField("Pemilik dokumen / bagian", max_length=150, blank=True)
     distribusi = models.CharField("Distribusi / lokasi salinan terkendali", max_length=255, blank=True)
@@ -126,6 +126,8 @@ class ControlledDocument(BaseModel):
     def status(self):
         if self.dicabut:
             return "DICABUT"
+        if not self.file:
+            return "BELUM_ADA"  # terdaftar di daftar induk, file yang disahkan belum diunggah
         if not self.tanggal_tinjau:
             return "BERLAKU"
         today = timezone.localdate()
@@ -155,7 +157,7 @@ class DocumentRevision(BaseModel):
     dokumen = models.ForeignKey(ControlledDocument, on_delete=models.CASCADE, related_name="riwayat")
     jenis = models.CharField(max_length=12, choices=JENIS)
     revisi = models.PositiveSmallIntegerField()
-    tanggal_berlaku = models.DateField()
+    tanggal_berlaku = models.DateField(null=True, blank=True)
     tanggal_tinjau = models.DateField(null=True, blank=True)
     file = models.FileField(max_length=255, blank=True)
     ringkasan = models.TextField("Ringkasan perubahan", blank=True)

@@ -1,0 +1,16 @@
+# Jadwal otomatis server produksi. Pasang dengan:  crontab -e  lalu tempel baris di bawah.
+# Jam server biasanya UTC: 00:00 UTC = 07:00 WIB, 19:00 UTC = 02:00 WIB.
+# Ganti /opt/hse-k3-digital bila folder proyek Anda berbeda.
+
+# Backup database + foto tiap 02:00 WIB
+0 19 * * * cd /opt/hse-k3-digital && sh deploy/backup.sh >> backup.log 2>&1
+
+# Pengingat CAPA jatuh tempo + jadwal K3 (APAR, MCU, P2K3, dll.) tiap 07:00 WIB
+0 0 * * * cd /opt/hse-k3-digital && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend python manage.py kirim_pengingat_capa >> pengingat.log 2>&1
+5 0 * * * cd /opt/hse-k3-digital && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend python manage.py kirim_pengingat_k3 >> pengingat.log 2>&1
+
+# Batas 2x24 jam pelaporan kecelakaan (Disnaker / BPJS): cek tiap jam
+15 * * * * cd /opt/hse-k3-digital && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend python manage.py pengingat_lapor_kecelakaan >> pengingat.log 2>&1
+
+# Eskalasi SOS: cek tiap menit, siarkan ulang SOS yang belum ditangani
+* * * * * cd /opt/hse-k3-digital && docker compose -f docker-compose.prod.yml --env-file .env.prod exec -T backend python manage.py eskalasi_sos >> eskalasi.log 2>&1

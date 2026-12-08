@@ -297,7 +297,8 @@ class ComplianceTest(BaseAPITest):
         c = self.client_for(self.hse)
         c.post("/api/dokumen-smk3/", {"kode": "KEB-01", "judul": "Kebijakan K3", "jenis": "KEBIJAKAN", "elemen": 1,
                                       "tanggal_berlaku": str(timezone.localdate()),
-                                      "tanggal_tinjau": str(timezone.localdate() + timedelta(days=5))}, format="json")
+                                      "tanggal_tinjau": str(timezone.localdate() + timedelta(days=5)),
+                                      "file": self.bukti("kebijakan.pdf")}, format="multipart")
         k = {x["elemen"]: x for x in c.get("/api/dokumen-smk3/kesiapan/").data}
         self.assertEqual(len(k), 12)
         self.assertEqual(k[1]["perlu_tinjau"], 1)
@@ -390,7 +391,8 @@ class RiwayatDokumenTest(BaseAPITest):
         self.c = self.client_for(self.hse)
         r = self.c.post("/api/dokumen-smk3/", {
             "kode": "IZN-FL-01", "judul": "Riksa uji forklift", "jenis": "IZIN", "elemen": 7,
-            "tanggal_berlaku": "2025-11-11", "tanggal_tinjau": "2026-11-11", "distribusi": "Asli: HSE"}, format="json")
+            "tanggal_berlaku": "2025-11-11", "tanggal_tinjau": "2026-11-11", "distribusi": "Asli: HSE",
+            "file": self.bukti("riksa-forklift.pdf")}, format="multipart")
         self.assertEqual(r.status_code, 201, r.data)
         self.url = f"/api/dokumen-smk3/{r.data['id']}/"
 
@@ -486,3 +488,36 @@ class KosongkanDataTest(BaseAPITest):
         # nomor mulai lagi dari 0001
         r = self.client_for(self.pekerja).post("/api/incidents/", self.incident_payload(), format="json")
         self.assertTrue(r.data["nomor"].endswith("-0001"), r.data["nomor"])
+
+
+class DokumenStandarTest(BaseAPITest):
+    """Daftar dokumen standar SMK3 + status 'Belum ada file' sampai file yang disahkan diunggah."""
+
+    def test_fill_standard_list_and_first_upload(self):
+        from apps.compliance.dokumen_standar import DOKUMEN_STANDAR
+        c = self.client_for(self.hse)
+        self.assertEqual(self.client_for(self.pekerja).post("/api/dokumen-smk3/isi-standar/").status_code, 403)
+        r = c.post("/api/dokumen-smk3/isi-standar/")
+        self.assertEqual(r.data, {"dibuat": len(DOKUMEN_STANDAR), "dilewati": 0})
+        self.assertEqual(c.post("/api/dokumen-smk3/isi-standar/").data["dibuat"], 0)  # tidak dobel
+        self.assertEqual(len({d[0] for d in DOKUMEN_STANDAR}), len(DOKUMEN_STANDAR))  # kode unik
+        k = {x["elemen"]: x for x in c.get("/api/dokumen-smk3/kesiapan/").data}
+        self.assertTrue(all(k[e]["jumlah"] > 0 and k[e]["berlaku"] == 0 for e in range(1, 13)))
+
+        doc = c.get("/api/dokumen-smk3/", {"search": "K3-KEB-01"}).data["results"][0]
+        url = f"/api/dokumen-smk3/{doc['id']}/"
+        self.assertEqual(doc["status"], "BELUM_ADA")
+        self.assertEqual(doc["riwayat"], [])
+        self.assertIn("Isi minimal", doc["catatan"])
+        # mengisi tanggal tanpa file ditolak; file tanpa tanggal berlaku juga ditolak
+        self.assertEqual(c.patch(url, {"tanggal_berlaku": "2026-12-01"}, format="json").status_code, 400)
+        self.assertEqual(c.patch(url, {"file": self.bukti()}, format="multipart").status_code, 400)
+        r = c.patch(url, {"tanggal_berlaku": "2026-12-01", "tanggal_tinjau": "2027-12-01", "file": self.bukti()},
+                    format="multipart")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data["status"], "BERLAKU")
+        self.assertEqual([x["jenis"] for x in r.data["riwayat"]], ["TERBIT"])
+        # mengubah pemilik dokumen yang belum ada file tetap boleh
+        lain = c.get("/api/dokumen-smk3/", {"search": "K3-PRO-01"}).data["results"][0]
+        r = c.patch(f"/api/dokumen-smk3/{lain['id']}/", {"pemilik": "HSE Proyek"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)

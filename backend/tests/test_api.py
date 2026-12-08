@@ -3,8 +3,10 @@ Test otomatis alur utama aplikasi.
 Jalankan:  python manage.py test tests
 """
 import uuid
+from io import StringIO
 from datetime import timedelta
 
+from django.core.management import call_command
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -251,3 +253,89 @@ class DashboardTest(BaseAPITest):
         self.assertEqual(r.data["kpi"]["ltifr"], 10.0)        # 1 x 1jt / 100rb
         self.assertEqual(r.data["kpi"]["severity_rate"], 30.0)  # 3 x 1jt / 100rb
         self.assertEqual(r.data["kpi"]["hari_tanpa_lti"], 0)
+
+
+class PelaporanKecelakaanTest(BaseAPITest):
+    """Batas 2x24 jam lapor Disnaker / BPJS, bukti wajib, pengecualian beralasan, pengingat."""
+
+    def buat(self, kategori="LTI", jam_lalu=1):
+        waktu = (timezone.now() - timedelta(hours=jam_lalu)).isoformat()
+        r = self.client_for(self.pekerja).post("/api/incidents/", self.incident_payload(
+            kategori=kategori, waktu_kejadian=waktu, nama_korban="Budi"), format="json")
+        return r.data["id"]
+
+    def test_flow_tahap1_tahap2_and_close_gate(self):
+        iid = self.buat("LTI")
+        hse = self.client_for(self.hse)
+        p = hse.get(f"/api/incidents/{iid}/").data["pelaporan"]
+        self.assertTrue(p["wajib_lapor"] and p["klaim_bpjs"])
+        self.assertEqual([x["status"] for x in p["langkah"]], ["BERJALAN", "BERJALAN", "MENUNGGU", "MENUNGGU"])
+        self.assertAlmostEqual(p["sisa_jam_terdekat"], 47, delta=0.2)
+        # menutup laporan sebelum Tahap I dicatat -> ditolak
+        r = hse.post(f"/api/incidents/{iid}/verifikasi/", {"status": "SELESAI", "bukti": self.bukti()}, format="multipart")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Tahap I", str(r.data))
+        # tanpa bukti -> ditolak; pekerja tidak boleh
+        self.assertEqual(hse.post(f"/api/incidents/{iid}/pelaporan/", {"langkah": "DISNAKER"}, format="multipart").status_code, 400)
+        self.assertEqual(self.client_for(self.pekerja).post(f"/api/incidents/{iid}/pelaporan/",
+                         {"langkah": "DISNAKER", "bukti": self.bukti()}, format="multipart").status_code, 403)
+        # Tahap II sebelum surat dokter -> ditolak
+        self.assertEqual(hse.post(f"/api/incidents/{iid}/pelaporan/", {"langkah": "BPJS_2", "bukti": self.bukti()},
+                                  format="multipart").status_code, 400)
+        for langkah in ("DISNAKER", "BPJS_1"):
+            r = hse.post(f"/api/incidents/{iid}/pelaporan/", {"langkah": langkah, "bukti": self.bukti()}, format="multipart")
+            self.assertEqual(r.status_code, 200, r.data)
+        p = r.data["pelaporan"]
+        self.assertTrue(p["tahap1_lengkap"])
+        self.assertTrue(p["langkah"][0]["bukti"])
+        self.assertEqual(hse.post(f"/api/incidents/{iid}/pelaporan/", {"langkah": "DOKTER", "bukti": self.bukti()},
+                                  format="multipart").status_code, 400)  # kondisi akhir wajib
+        r = hse.post(f"/api/incidents/{iid}/pelaporan/", {"langkah": "DOKTER", "kondisi_akhir": "SEMBUH",
+                                                          "bukti": self.bukti()}, format="multipart")
+        self.assertEqual(r.data["pelaporan"]["langkah"][3]["status"], "BERJALAN")  # Tahap II: 2x24 jam sejak surat dokter
+        r = hse.post(f"/api/incidents/{iid}/pelaporan/", {"langkah": "BPJS_2", "bukti": self.bukti()}, format="multipart")
+        self.assertFalse(r.data["pelaporan"]["perlu_tindakan"])
+        self.assertTrue(any("Laporan BPJS Tahap I" in x["catatan"] for x in r.data["log"]))
+        r = hse.post(f"/api/incidents/{iid}/verifikasi/", {"status": "SELESAI", "bukti": self.bukti()}, format="multipart")
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def test_late_report_marked_and_exception_needs_reason(self):
+        iid = self.buat("FIRST_AID", jam_lalu=60)
+        hse = self.client_for(self.hse)
+        p = hse.get(f"/api/incidents/{iid}/").data["pelaporan"]
+        self.assertTrue(p["wajib_lapor"])
+        self.assertFalse(p["klaim_bpjs"])  # P3K: lapor Disnaker, tidak diklaim BPJS
+        self.assertEqual(p["langkah"][0]["status"], "TERLAMBAT")
+        r = hse.post(f"/api/incidents/{iid}/atur-pelaporan/", {"wajib_lapor": False}, format="json")
+        self.assertEqual(r.status_code, 400)  # alasan wajib
+        r = hse.post(f"/api/incidents/{iid}/atur-pelaporan/", {"wajib_lapor": False,
+                     "alasan": "Dikonfirmasi pengawas Disnaker: cukup dicatat di buku register"}, format="json")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertTrue(r.data["pelaporan"]["tahap1_lengkap"])
+        self.assertIn("Alasan", r.data["log"][-1]["catatan"])
+        # unsafe condition tidak wajib lapor
+        p = hse.get(f"/api/incidents/{self.buat('UNSAFE_CONDITION')}/").data["pelaporan"]
+        self.assertFalse(p["wajib_lapor"] or p["klaim_bpjs"])
+        # daftar periksa klaim hanya menerima kunci yang dikenal
+        iid2 = self.buat("MEDICAL")
+        r = hse.post(f"/api/incidents/{iid2}/atur-pelaporan/", {"kelengkapan": {"kronologi": True, "asal": True}}, format="json")
+        ada = {x["kunci"]: x["ada"] for x in r.data["pelaporan"]["kelengkapan"]}
+        self.assertTrue(ada["kronologi"])
+        self.assertNotIn("asal", ada)
+
+    def test_reminder_command_sends_each_stage_once(self):
+        iid = self.buat("LTI", jam_lalu=30)  # sisa 18 jam -> tahap "24J"
+        out = StringIO()
+        call_command("pengingat_lapor_kecelakaan", stdout=out)
+        self.assertIn("2 dikirim", out.getvalue())  # Disnaker & BPJS Tahap I
+        out = StringIO()
+        call_command("pengingat_lapor_kecelakaan", stdout=out)
+        self.assertIn("0 dikirim", out.getvalue())
+        from apps.incidents.models import Incident
+        inc = Incident.objects.get(pk=iid)
+        inc.waktu_kejadian = timezone.now() - timedelta(hours=50)  # kini terlambat
+        inc.save()
+        out = StringIO()
+        call_command("pengingat_lapor_kecelakaan", stdout=out)
+        self.assertIn("2 dikirim", out.getvalue())
+        self.assertTrue(Notification.objects.filter(judul__startswith="TERLAMBAT LAPOR").exists())

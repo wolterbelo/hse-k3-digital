@@ -306,10 +306,15 @@ function LaporanKecelakaan({ d, prof, meta }) {
   return (
     <>
       <Kop prof={prof} meta={meta} nomor={d?.nomor} tanggal={d?.created_at} />
+      {/* Ruang isian instansi: kolom isian dibuat lebar dan cukup tinggi untuk ditulis tangan */}
       <table className="doc-kantor">
-        <tbody><tr><td colSpan={4}><b>Diisi oleh kantor Dinas Tenaga Kerja</b></td></tr>
-          <tr><td>No. laporan</td><td /><td>Tanggal diterima</td><td /></tr>
-          <tr><td>No. kecelakaan</td><td /><td>No. agenda BPJS Ketenagakerjaan</td><td /></tr></tbody>
+        <colgroup><col style={{ width: "19%" }} /><col style={{ width: "31%" }} /><col style={{ width: "19%" }} /><col style={{ width: "31%" }} /></colgroup>
+        <tbody>
+          <tr><th colSpan={4}>DIISI OLEH KANTOR DINAS TENAGA KERJA / BPJS KETENAGAKERJAAN</th></tr>
+          <tr><td className="lbl">No. laporan</td><td /><td className="lbl">Tanggal diterima</td><td /></tr>
+          <tr><td className="lbl">No. kecelakaan</td><td /><td className="lbl">No. agenda BPJS Ketenagakerjaan</td><td /></tr>
+          <tr className="ttd"><td className="lbl">Petugas penerima (nama &amp; paraf)</td><td /><td className="lbl">Cap / stempel instansi</td><td /></tr>
+        </tbody>
       </table>
       <Seksi no="1" judul="Data perusahaan">
         <KV rows={[["Nama perusahaan", prof.nama], ["Alamat", prof.alamat], ["Telepon", prof.telepon],

@@ -62,9 +62,17 @@ def env_anak():
 
 
 def port_terpakai(port):
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.3)
-        return s.connect_ex(("127.0.0.1", port)) == 0
+    # Vite versi baru di Windows hanya mendengarkan "localhost" IPv6 (::1), Django di 0.0.0.0 (IPv4):
+    # cek keduanya agar status "merespons" benar.
+    for keluarga, alamat in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+        try:
+            with socket.socket(keluarga, socket.SOCK_STREAM) as s:
+                s.settimeout(0.3)
+                if s.connect_ex((alamat, port)) == 0:
+                    return True
+        except OSError:
+            continue  # IPv6 tidak aktif di komputer ini
+    return False
 
 
 def matikan_pohon(proc):
@@ -331,8 +339,10 @@ eskalasi = Tugas("eskalasi", "Eskalasi SOS", "Siarkan ulang SOS yang belum ditan
 pengingat = Tugas("pengingat", "Pengingat K3", "CAPA jatuh tempo, sertifikat, MCU, APAR, limbah B3",
                   [[PY, "manage.py", "kirim_pengingat_capa"], [PY, "manage.py", "kirim_pengingat_k3"]],
                   jam="07:00", butuh=backend)
+lapor = Tugas("lapor", "Pengingat lapor kecelakaan", "Batas 2x24 jam lapor Disnaker / BPJS Ketenagakerjaan",
+              [[PY, "manage.py", "pengingat_lapor_kecelakaan"]], tiap_detik=3600, butuh=backend)
 LAYANAN = [backend, web]
-SEMUA = {x.kunci: x for x in [backend, web, eskalasi, pengingat]}
+SEMUA = {x.kunci: x for x in [backend, web, eskalasi, pengingat, lapor]}
 
 
 def hentikan_semua():

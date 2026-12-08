@@ -19,10 +19,12 @@ export function cekBerkas(f) {
  */
 export function BuktiDialog({
   judul, penjelasan, labelFile = "Scan / foto bukti", catatan, tombol = "Unggah & simpan",
-  tambahan, onKirim, onBatal,
+  tambahan, isian = [], onKirim, onBatal,
 }) {
   const [file, setFile] = useState(null);
   const [teks, setTeks] = useState("");
+  // isian tambahan: [{ name, label, type: "datetime-local" | "select", options: {kode: label}, wajib, nilai }]
+  const [nilai, setNilai] = useState(() => Object.fromEntries(isian.map((x) => [x.name, x.nilai ?? ""])));
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const ref = useRef(null);
@@ -39,8 +41,14 @@ export function BuktiDialog({
     const salah = cekBerkas(file);
     if (salah) { setError(new Error(salah)); return; }
     if (catatan?.wajib && !teks.trim()) { setError(new Error(`${catatan.label} wajib diisi.`)); return; }
+    const kosong = isian.find((x) => x.wajib && !nilai[x.name]);
+    if (kosong) { setError(new Error(`${kosong.label} wajib diisi.`)); return; }
     const fd = new FormData();
     fd.append("bukti", file);
+    for (const x of isian) {
+      if (!nilai[x.name]) continue;
+      fd.append(x.name, x.type === "datetime-local" ? new Date(nilai[x.name]).toISOString() : nilai[x.name]);
+    }
     if (catatan) fd.append("catatan", teks);
     for (const [k, v] of Object.entries(tambahan || {})) if (v != null) fd.append(k, v);
     setBusy(true); setError(null);
@@ -60,6 +68,18 @@ export function BuktiDialog({
           <input ref={ref} type="file" accept={BUKTI_ACCEPT} onChange={(e) => { setFile(e.target.files[0] || null); setError(null); }} />
         </Field>
         {file && <div className="small bukti-terpilih">Dipilih: <b>{file.name}</b> ({(file.size / 1024 / 1024).toFixed(2)} MB)</div>}
+        {isian.map((x) => (
+          <Field key={x.name} label={`${x.label}${x.wajib ? " *" : ""}`} hint={x.hint}>
+            {x.type === "select" ? (
+              <select value={nilai[x.name]} onChange={(e) => setNilai({ ...nilai, [x.name]: e.target.value })}>
+                <option value="">Pilih...</option>
+                {Object.entries(x.options).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            ) : (
+              <input type={x.type || "text"} value={nilai[x.name]} onChange={(e) => setNilai({ ...nilai, [x.name]: e.target.value })} />
+            )}
+          </Field>
+        ))}
         {catatan && (
           <Field label={`${catatan.label}${catatan.wajib ? " *" : ""}`}>
             <textarea rows={3} value={teks} placeholder={catatan.placeholder} onChange={(e) => setTeks(e.target.value)} />

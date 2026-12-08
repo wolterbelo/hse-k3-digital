@@ -87,9 +87,9 @@ def laporan_semester(tahun, semester):
         "kegiatan": {
             "rapat_p2k3": [{"nomor": r.nomor, "tanggal": r.tanggal, "agenda": r.agenda} for r in rapat],
             "kebijakan_k3": bool(prof.kebijakan_k3) or ControlledDocument.objects.filter(
-                jenis="KEBIJAKAN", dicabut=False).exists(),
+                jenis="KEBIJAKAN", dicabut=False).exclude(file="").exists(),
             "rencana_k3": [{"kode": d.kode, "judul": d.judul} for d in
-                           ControlledDocument.objects.filter(jenis="RENCANA", dicabut=False)],
+                           ControlledDocument.objects.filter(jenis="RENCANA", dicabut=False).exclude(file="")],
             "inspeksi": {"jumlah": insp.count(), "rata_skor": round(insp.aggregate(a=Avg("skor"))["a"] or 0, 1)},
             "pengukuran_lingkungan": {
                 "jumlah": lk.count(), "tidak_memenuhi": sum(1 for m in lk if not m.memenuhi),
@@ -120,6 +120,7 @@ def kesiapan_smk3():
         hasil.append({
             "elemen": no, "nama": nama, "jumlah": len(d),
             "berlaku": sum(1 for x in d if x.status == "BERLAKU"),
+            "belum_ada": sum(1 for x in d if x.status == "BELUM_ADA"),
             "perlu_tinjau": sum(1 for x in d if x.status in ("SEGERA_TINJAU", "LEWAT_TINJAU")),
         })
     return hasil

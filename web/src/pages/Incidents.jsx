@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Badge, ErrorBox } from "../components/ui";
 import { KATEGORI, KEPARAHAN, STATUS_INSIDEN, fmtDateTime } from "../labels";
+import { BadgeLapor } from "../components/Pelaporan";
 
 export default function Incidents() {
   const [sp, setSp] = useSearchParams();
@@ -50,7 +51,7 @@ export default function Incidents() {
       <div className="panel table-wrap">
         <table className="tbl">
           <thead>
-            <tr><th>Nomor</th><th>Laporan</th><th>Kategori</th><th>Keparahan</th><th>Waktu</th><th>Status</th></tr>
+            <tr><th>Nomor</th><th>Laporan</th><th>Kategori</th><th>Keparahan</th><th>Waktu</th><th>Pelaporan</th><th>Status</th></tr>
           </thead>
           <tbody>
             {rows?.map((r) => (
@@ -63,6 +64,7 @@ export default function Incidents() {
                 <td>{KATEGORI[r.kategori]}</td>
                 <td><Badge value={r.tingkat_keparahan} label={KEPARAHAN[r.tingkat_keparahan]} /></td>
                 <td className="small">{fmtDateTime(r.waktu_kejadian)}</td>
+                <td><BadgeLapor p={r.pelaporan} status={r.status} /></td>
                 <td><Badge value={r.status} label={STATUS_INSIDEN[r.status]} /></td>
               </tr>
             ))}

@@ -56,6 +56,25 @@ class Incident(NumberedModel):
     bukti_penutupan = models.FileField("Bukti penutupan (laporan investigasi / berita acara)",
                                        upload_to="insiden/penutupan/%Y/", max_length=255, null=True, blank=True)
 
+    # ---- Pelaporan ke instansi (Permenaker 03/MEN/1998; Permenaker 5/2021 jo. 1/2025) ----
+    # Wajib lapor & klaim BPJS mengikuti kategori; HSE boleh menimpa dengan alasan tertulis.
+    wajib_lapor_atur = models.BooleanField("Wajib lapor Disnaker (diatur HSE)", null=True, blank=True)
+    klaim_bpjs_atur = models.BooleanField("Perlu laporan BPJS / klaim JKK (diatur HSE)", null=True, blank=True)
+    alasan_pengaturan_lapor = models.TextField(blank=True)
+    lapor_disnaker_pada = models.DateTimeField("Dilaporkan ke Disnaker", null=True, blank=True)
+    bukti_lapor_disnaker = models.FileField(upload_to="insiden/pelaporan/%Y/", max_length=255, null=True, blank=True)
+    bpjs_tahap1_pada = models.DateTimeField("Laporan BPJS Tahap I (Formulir 3 KK1)", null=True, blank=True)
+    bukti_bpjs_tahap1 = models.FileField(upload_to="insiden/pelaporan/%Y/", max_length=255, null=True, blank=True)
+    surat_dokter_pada = models.DateTimeField("Surat keterangan dokter terbit", null=True, blank=True)
+    bukti_surat_dokter = models.FileField(upload_to="insiden/pelaporan/%Y/", max_length=255, null=True, blank=True)
+    KONDISI_AKHIR = [("SEMBUH", "Sembuh / STMB berakhir"), ("CACAT_SEBAGIAN", "Cacat sebagian"),
+                     ("CACAT_TOTAL", "Cacat total tetap"), ("MENINGGAL", "Meninggal dunia")]
+    kondisi_akhir = models.CharField(max_length=20, choices=KONDISI_AKHIR, blank=True)
+    bpjs_tahap2_pada = models.DateTimeField("Laporan BPJS Tahap II", null=True, blank=True)
+    bukti_bpjs_tahap2 = models.FileField(upload_to="insiden/pelaporan/%Y/", max_length=255, null=True, blank=True)
+    kelengkapan_klaim = models.JSONField("Daftar periksa dokumen klaim", default=dict, blank=True)
+    pengingat_lapor = models.JSONField(default=list, blank=True, help_text="Tahap pengingat yang sudah dikirim")
+
     class Meta:
         verbose_name = "Insiden / Laporan Bahaya"
         verbose_name_plural = "Insiden / Laporan Bahaya"

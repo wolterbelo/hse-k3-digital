@@ -56,6 +56,8 @@ export default function Cetak() {
           if (elemenDI) params.elemen = elemenDI;
           rows = (await api("/dokumen-smk3/", { params })).results;
           if (cakupan === "tinjau") rows = rows.filter((r) => ["SEGERA_TINJAU", "LEWAT_TINJAU"].includes(r.status));
+          if (cakupan === "berlaku") rows = rows.filter((r) => r.status !== "BELUM_ADA");
+          if (cakupan === "belum") rows = rows.filter((r) => r.status === "BELUM_ADA");
         }
         ex = { cakupan: CAKUPAN_DAFTAR_INDUK[cakupan], elemen: elemenDI ? ELEMEN_SMK3[elemenDI] : "" };
       } else if (meta.rekap) {

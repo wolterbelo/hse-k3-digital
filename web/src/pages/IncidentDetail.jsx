@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { BUKTI_ACCEPT, LinkBukti, cekBerkas } from "../components/Bukti";
 import IncidentMap from "../components/IncidentMap";
+import PelaporanPanel from "../components/Pelaporan";
 import { Badge, ErrorBox, Field } from "../components/ui";
 import { KATEGORI, KEPARAHAN, STATUS_CAPA, STATUS_INSIDEN, fmtDate, fmtDateTime } from "../labels";
 
@@ -35,7 +36,7 @@ export default function IncidentDetail() {
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <Link className="btn btn-sm" to={`/cetak/investigasi/${inc.id}`} target="_blank">Cetak laporan investigasi</Link>
-          {["FIRST_AID", "MEDICAL", "LTI", "FATALITY", "FIRE"].includes(inc.kategori) &&
+          {(inc.pelaporan?.wajib_lapor || ["FIRST_AID", "MEDICAL", "LTI", "FATALITY", "FIRE"].includes(inc.kategori)) &&
             <Link className="btn btn-sm" to={`/cetak/laporan-kecelakaan/${inc.id}`} target="_blank">Laporan kecelakaan (3 KK2 A)</Link>}
           <Badge value={inc.tingkat_keparahan} label={`Keparahan ${KEPARAHAN[inc.tingkat_keparahan].toLowerCase()}`} />
           <Badge value={inc.status} label={STATUS_INSIDEN[inc.status]} />
@@ -89,6 +90,7 @@ export default function IncidentDetail() {
         </div>
 
         <div className="grid">
+          <PelaporanPanel inc={inc} isHSE={isHSE} onDone={setInc} />
           {inc.status === "SELESAI" && (
             <section className="panel panel-pad bukti-ringkas">
               <b>Bukti penutupan</b>
